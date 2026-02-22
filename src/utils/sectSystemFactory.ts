@@ -41,14 +41,15 @@ export interface SectFrameworkResult {
 }
 
 const normalizeSectType = (typeText: string): SectType => {
-  if (/魔道|魔/i.test(typeText)) return '魔道势力';
-  if (/散修联盟|散修|联盟/i.test(typeText)) return '散修联盟';
+  if (/极限|极限武馆/i.test(typeText)) return '极限武馆';
+  if (/雷电|雷电武馆/i.test(typeText)) return '雷电武馆';
+  if (/HR|联盟|商业/i.test(typeText)) return 'HR联盟';
+  if (/佣兵/i.test(typeText)) return '宇宙佣兵联盟';
+  if (/虚拟|公司/i.test(typeText)) return '虚拟宇宙公司';
+  if (/宇宙国|帝国|官方/i.test(typeText)) return '宇宙国势力';
   if (/中立/i.test(typeText)) return '中立势力';
-  if (/世家|门阀|家族/i.test(typeText)) return '世家';
-  if (/商会|商盟|商号/i.test(typeText)) return '商会';
-  return '正道势力';
+  return '中立势力'; // 默认保底类型，原来是'正道势力'
 };
-
 const hashString = (input: string) => {
   let hash = 0;
   for (let i = 0; i < input.length; i += 1) {
@@ -91,7 +92,7 @@ export const createJoinedSectState = (
 
   const memberInfo: SectMemberInfo = {
     势力名称: sectName,
-    势力类型: normalizeSectType(String(sect.类型 || '正道势力')),
+    势力类型: normalizeSectType(String(sect.类型 || '中立势力')),
     职位: '外围成员',
     贡献: 0,
     关系: '友好',
@@ -152,7 +153,7 @@ export function createSectFramework(
 
   const memberInfo: SectMemberInfo = {
     势力名称: sectName,
-    势力类型: normalizeSectType(String(sect.类型 || '正道势力')),
+    势力类型: normalizeSectType(String(sect.类型 || '中立势力')),
     职位: '外围成员',
     贡献: 0,
     关系: '友好',

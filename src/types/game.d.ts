@@ -305,7 +305,7 @@ export interface SkillInfo {
 // --- 势力系统相关类型 ---
 
 /** 势力类型 */
-export type SectType = '正道势力' | '魔道势力' | '中立势力' | '商会' | '世家' | '散修联盟';
+export type SectType = '极限武馆' | '雷电武馆' | '中立势力' | 'HR联盟' | '宇宙佣兵联盟' | '虚拟宇宙公司' | '宇宙国势力' | string;
 
 /** 势力职位 */
 export type SectPosition =
