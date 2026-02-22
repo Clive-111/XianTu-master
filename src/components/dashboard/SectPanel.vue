@@ -630,14 +630,14 @@ const getMainResources = (sect: WorldFaction): string => {
 
   // 根据势力类型推测资源
   const type = sect.类型 || '';
-  if (type.includes('剑')) return '神铁、剑谱、磨剑石';
-  if (type.includes('丹')) return '灵药、丹炉、药圃';
-  if (type.includes('符') || type.includes('阵')) return '符纸、阵法、法器';
-  if (type.includes('魔') || type.includes('邪')) return '魔石、煞气、秘法';
-  if (type.includes('商')) return '灵石、珍宝、情报';
-  if (type.includes('世家')) return '传承、人脉、底蕴';
-
-  return '灵石、秘法、修炼资源';
+ // 根据吞噬星空/科幻势力类型推测资源
+if (type.includes('极限武馆')) return '基因原能秘籍、导引术、克罗合金装备';
+if (type.includes('雷电武馆')) return '雷电秘术、身法秘籍、特制作战服';
+if (type.includes('HR联盟') || type.includes('商业')) return '宇宙币、怪兽材料、高科技武器';
+if (type.includes('佣兵')) return '绝境情报、血统药剂、雇佣兵合约';
+if (type.includes('虚拟')) return '营养舱、法则秘法、虚拟空间节点';
+if (type.includes('宇宙国') || type.includes('帝国')) return '星球领地、宇宙舰队、奴隶盲盒';
+return '黑龙币、基因药剂、原能装备';
 };
 
 // 获取势力特色列表
@@ -681,34 +681,28 @@ const getReputationValue = (reputation: unknown): number => {
 // 工具函数
 const getSectEmoji = (type: string): string => {
   const emojiMap: Record<string, string> = {
-    '正道势力': '⛩️',
-    '修仙势力': '⛩️',
-    '魔道势力': '🏴',
-
-    '中立势力': '🏯',
-    '修仙世家': '🏘️',
-    '世家': '🏘️',
-    '商会': '🏪',
-    '商会组织': '🏪',
-    '散修联盟': '🤝'
-  };
-  return emojiMap[type] || '🏛️';
+  '极限武馆':     '🥊',
+  '雷电武馆':     '⚡',
+  '中立势力':     '🏯',
+  'HR联盟':       '🏢',
+  '宇宙佣兵联盟': '🛡️',
+  '虚拟宇宙公司': '💻',
+  '宇宙国势力':   '🌌',
+};
+return emojiMap[type] || '🏛️';
 };
 
 const getSectTypeClass = (type: string): string => {
   const classMap: Record<string, string> = {
-    '正道势力': 'righteous',
-    '修仙势力': 'righteous',
-    '魔道势力': 'demonic',
-
-    '中立势力': 'neutral',
-    '修仙世家': 'family',
-    '世家': 'family',
-    '商会': 'merchant',
-    '商会组织': 'merchant',
-    '散修联盟': 'alliance'
-  };
-  return classMap[type] || 'neutral';
+  '极限武馆':     'righteous',
+  '雷电武馆':     'righteous',
+  '中立势力':     'neutral',
+  'HR联盟':       'merchant',
+  '宇宙佣兵联盟': 'alliance',
+  '虚拟宇宙公司': 'merchant',
+  '宇宙国势力':   'demonic',
+};
+return classMap[type] || 'neutral';
 };
 
 const getPowerLevel = (power: number): string => {

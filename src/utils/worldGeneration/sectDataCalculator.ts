@@ -56,16 +56,13 @@ const _SECT_LEVEL_MULTIPLIER: Record<string, number> = {
  * 势力类型修正系数
  */
 const SECT_TYPE_MODIFIER: Record<string, number> = {
-  '修仙势力': 1.0,
-  '正道势力': 1.0,
-  '魔道势力': 1.1,
-  '魔道势力': 1.1,
-  '修仙世家': 0.9,
-  '世家': 0.9,
-  '商会': 0.7,
-  '商会组织': 0.7,
-  '中立势力': 0.85,
-  '散修联盟': 0.75
+  '极限武馆':     0.8,
+  '雷电武馆':     0.8,
+  '宇宙国势力':   1.1,
+  '虚拟宇宙公司': 1.0,
+  '宇宙佣兵联盟': 0.9,
+  'HR联盟':       0.85,
+  '中立势力':     0.85,
 };
 
 /**
@@ -127,28 +124,24 @@ function calculateSectPower(data: SectCalculationData): number {
 
   let typeBonus = 0;
   switch (data.类型) {
-    case '魔道势力':
-    case '魔道势力':
-      typeBonus = 3;
-      break;
-    case '正道势力':
-    case '修仙势力':
-      typeBonus = 1;
-      break;
-    case '修仙世家':
-    case '世家':
-      typeBonus = -1;
-      break;
-    case '商会':
-    case '商会组织':
-      typeBonus = -3;
-      break;
-    case '散修联盟':
-      typeBonus = -2;
-      break;
-    default:
-      typeBonus = 0;
-  }
+  case '宇宙国势力':
+    typeBonus = 3;
+    break;
+  case '极限武馆':
+  case '雷电武馆':
+    typeBonus = 1;
+    break;
+  case '虚拟宇宙公司':
+  case 'HR联盟':
+    typeBonus = -1;
+    break;
+  case '宇宙佣兵联盟':
+    typeBonus = -2;
+    break;
+  case '中立势力':
+  default:
+    typeBonus = 0;
+}
 
   let finalScore = baseScore + scaleScore + levelBonus + typeBonus;
 
