@@ -77,7 +77,7 @@
         <div v-if="cultivationSkills" class="cultivation-stats">
           <div class="stat-item">
             <span class="stat-label">{{ t('品质') }}</span>
-            <span class="stat-value" :class="getQualityTextClass(cultivationSkills)">{{ cultivationSkills.品质?.quality || '凡' }}品</span>
+            <span class="stat-value" :class="getQualityTextClass(cultivationSkills)">{{ (cultivationSkills.品质?.quality || '凡').replace(/品$/, '') }}品</span>
           </div>
           <div class="stat-item">
             <span class="stat-label">{{ t('进度') }}</span>
@@ -205,7 +205,7 @@
           </div>
           <p class="technique-desc">{{ technique.描述 || t('暂无描述') }}</p>
           <div class="technique-footer">
-            <span class="quality-tag" :class="getQualityTextClass(technique)">{{ (technique.品质?.quality || '凡') }}品</span>
+            <span class="quality-tag" :class="getQualityTextClass(technique)">{{ (technique.品质?.quality || '凡').replace(/品$/, '') }}品</span>
             <span class="skill-count">{{ technique.秘法技能?.length || 0 }} {{ t('技能') }}</span>
           </div>
           <div class="technique-actions">

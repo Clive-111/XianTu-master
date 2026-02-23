@@ -2864,7 +2864,7 @@ ${saveDataJson}`;
         break;
 
       case 'add': {
-        // 🛡️ 货币add拦截：未知ID按名称匹配已有货币并重定向path
+        // 🛡️ 货币add处理：未知ID按名称匹配已有货币并重定向path
         let effectivePath = path;
         const currencyPathMatch = path.match(
           /^(角色\.背包\.货币|社交\.关系\.[^.]+\.背包\.货币)\.([^.]+)\.数量$/
@@ -2882,11 +2882,6 @@ ${saveDataJson}`;
               console.warn(
                 `[AI双向系统] 货币ID "${currencyId}" 不存在，名称匹配到 "${redirectKey}"，已重定向 path`
               );
-            } else {
-              console.warn(
-                `[AI双向系统] 货币ID "${currencyId}" 不存在且无名称匹配，已拦截（path=${path}）`
-              );
-              break;
             }
           }
         }

@@ -19,6 +19,8 @@ interface ValidationResult {
   invalidCommands?: Array<{ command: any; errors: string[] }>; // 记录无效指令
 }
 
+const SECT_MEMBER_INFO_FIELDS = new Set(['势力名称', '势力类型', '职位', '贡献', '关系', '声望', '加入日期', '描述']);
+
 /**
  * 🔒 完全禁止AI操作的路径（系统管理，AI不得触碰）
  */
@@ -188,6 +190,19 @@ function validateValueType(key: string, value: unknown, action: string): string[
     if (!isV3Key) {
       errors.push(`key必须以 ${allowedRoots.join(' / ')} 开头（V3短路径），当前: ${key}`);
       return errors;
+    }
+
+    const sectMemberInfoRoot = '社交.势力.成员信息';
+    if (key === sectMemberInfoRoot) {
+      return errors;
+    }
+    if (key.startsWith(`${sectMemberInfoRoot}.`)) {
+      const rest = key.slice(sectMemberInfoRoot.length + 1);
+      const parts = rest.split('.');
+      if (parts.length !== 1 || !SECT_MEMBER_INFO_FIELDS.has(parts[0])) {
+        errors.push(`社交.势力.成员信息只允许直接字段访问，当前: ${key}`);
+        return errors;
+      }
     }
 
     // 数值字段（只做最常见的严格校验，其它复杂结构由运行期校验器兜底）
