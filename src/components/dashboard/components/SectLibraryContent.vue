@@ -55,7 +55,7 @@
                 <div class="tech-header">
                   <span class="tech-name">{{ tech.name }}</span>
                   <span class="tech-quality" :class="getQualityClass(tech.quality)">
-                    {{ tech.quality }}
+                    {{ tech.quality }}({{ tech.grade }})
                   </span>
                 </div>
                 <p class="tech-desc">{{ tech.description }}</p>
@@ -186,10 +186,34 @@ type LibraryTechnique = {
   name: string;
   quality: string;
   qualityTier: string;
+  grade: number;
   cost: number;
   description: string;
   owned: boolean;
   canAfford: boolean;
+};
+
+type ItemQualityChar = '凡' | '黄' | '玄' | '地' | '天' | '仙' | '神';
+
+const normalizeQualityChar = (quality: unknown): ItemQualityChar => {
+  const raw = String(quality || '').trim();
+  if (raw.includes('神')) return '神';
+  if (raw.includes('仙')) return '仙';
+  if (raw.includes('天')) return '天';
+  if (raw.includes('地')) return '地';
+  if (raw.includes('玄')) return '玄';
+  if (raw.includes('黄')) return '黄';
+  return '凡';
+};
+
+const formatQualityLabel = (quality: unknown): string => normalizeQualityChar(quality);
+
+const clampInt = (v: number, min: number, max: number) => Math.max(min, Math.min(max, Math.floor(v)));
+
+const normalizeGrade = (grade: unknown): number => {
+  const n = typeof grade === 'number' && Number.isFinite(grade) ? grade : Number(String(grade ?? '').trim());
+  if (!Number.isFinite(n)) return 1;
+  return clampInt(n, 0, 10);
 };
 
 const extractQualityTier = (quality: string) => {
@@ -208,8 +232,9 @@ function getAvailableTechniques(): LibraryTechnique[] {
   return rawTechniques.map((raw: any, index: number) => {
     const id = raw?.id || raw?.物品ID || `sect_tech_${index}`;
     const name = raw?.name || raw?.名称 || '未知秘法';
-    const quality = raw?.quality || raw?.品质 || '凡品';
+    const quality = formatQualityLabel(raw?.quality || raw?.品质 || '凡');
     const qualityTier = raw?.qualityTier || extractQualityTier(String(quality));
+    const grade = normalizeGrade(raw?.grade ?? raw?.品级 ?? raw?.品阶 ?? raw?.品质?.grade);
     const cost = Number(raw?.cost ?? raw?.价格 ?? 0);
     const description = raw?.description || raw?.描述 || '';
 
@@ -218,6 +243,7 @@ function getAvailableTechniques(): LibraryTechnique[] {
       name,
       quality,
       qualityTier,
+      grade,
       cost,
       description,
       owned: ownedTechniqueIds.value.includes(id),
@@ -240,6 +266,8 @@ function getQualityClass(quality: string): string {
   if (quality.includes('玄')) return 'quality-xuan';
   if (quality.includes('地')) return 'quality-earth';
   if (quality.includes('天')) return 'quality-heaven';
+  if (quality.includes('仙')) return 'quality-immortal';
+  if (quality.includes('神')) return 'quality-divine';
   return 'quality-common';
 }
 
@@ -289,11 +317,15 @@ function learnTechnique(tech: { id: string; name: string; cost: number }) {
       return;
     }
 
+    const base = getAvailableTechniques().find((t) => t.id === tech.id);
+    const qualityChar = normalizeQualityChar(base?.quality ?? '凡');
+    const grade = normalizeGrade(base?.grade);
+
     items[tech.id] = {
       物品ID: tech.id,
       名称: tech.name,
       类型: '秘法',
-      品质: { quality: '凡品', grade: 0 },
+      品质: { quality: qualityChar, grade },
       数量: 1,
       描述: `秘法库所得之法：${tech.name}。`,
       秘法效果: '',
@@ -376,7 +408,8 @@ async function generateLibraryContent() {
 {
   "id": "string（唯一）",
   "name": "string（秘法名）",
-  "quality": "凡品|黄品|玄品|地品|天品|仙品|神品",
+  "quality": "凡|黄|玄|地|天|仙|神",
+  "grade": number（整数0-10，品质内部阶段/完整度；不与quality绑定，由AI决定）,
   "cost": number（贡献点）,
   "description": "string（20-80字）"
 }
@@ -700,6 +733,8 @@ ${existingNames.join('，') || '（无）'}
 .quality-xuan { background: rgba(139, 92, 246, 0.2); color: #8b5cf6; }
 .quality-earth { background: rgba(59, 130, 246, 0.2); color: #3b82f6; }
 .quality-heaven { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+.quality-immortal { background: linear-gradient(135deg, rgba(236, 72, 153, 0.22), rgba(219, 39, 119, 0.18)); color: #ec4899; }
+.quality-divine { background: linear-gradient(135deg, rgba(220, 38, 38, 0.22), rgba(185, 28, 28, 0.18)); color: #dc2626; }
 
 .tech-desc {
   font-size: 0.8rem;

@@ -1,4 +1,4 @@
-﻿<template>
+  <template>
   <div class="sect-contribution">
     <!-- 玩家信息栏 -->
     <div class="player-info-bar">
@@ -51,9 +51,11 @@
             <span class="item-icon">{{ item.icon }}</span>
             <div class="item-info">
               <span class="item-name">{{ item.name }}</span>
-              <span class="item-quality" :class="getQualityClass(item.quality)">{{ item.quality }}</span>
+                <span class="item-quality" :class="getQualityClass(item.quality)">{{ item.quality }}({{ item.grade }})</span>
             </div>
           </div>
+
+
 
           <p class="item-desc">{{ item.description }}</p>
 
@@ -128,9 +130,33 @@ type ExchangeItem = {
   icon: string;
   type: string;
   quality: string;
+  grade: number;
   description: string;
   cost: number;
   stock?: number;
+};
+
+type ItemQualityChar = '凡' | '黄' | '玄' | '地' | '天' | '仙' | '神';
+
+const normalizeQualityChar = (quality: unknown): ItemQualityChar => {
+  const raw = String(quality || '').trim();
+  if (raw.includes('神')) return '神';
+  if (raw.includes('仙')) return '仙';
+  if (raw.includes('天')) return '天';
+  if (raw.includes('地')) return '地';
+  if (raw.includes('玄')) return '玄';
+  if (raw.includes('黄')) return '黄';
+  return '凡';
+};
+
+const formatQualityLabel = (quality: unknown): string => normalizeQualityChar(quality);
+
+const clampInt = (v: number, min: number, max: number) => Math.max(min, Math.min(max, Math.floor(v)));
+
+const normalizeGrade = (grade: unknown): number => {
+  const n = typeof grade === 'number' && Number.isFinite(grade) ? grade : Number(String(grade ?? '').trim());
+  if (!Number.isFinite(n)) return 1;
+  return clampInt(n, 0, 10);
 };
 
 const normalizeExchangeItem = (raw: any, index: number): ExchangeItem => ({
@@ -138,7 +164,8 @@ const normalizeExchangeItem = (raw: any, index: number): ExchangeItem => ({
   name: raw?.name || raw?.名称 || '未知物品',
   icon: raw?.icon || 'O',
   type: raw?.type || raw?.类型 || '其他',
-  quality: raw?.quality || raw?.品质 || '凡品',
+  quality: formatQualityLabel(raw?.quality || raw?.品质 || '凡'),
+  grade: normalizeGrade(raw?.grade ?? raw?.品级 ?? raw?.品阶 ?? raw?.品质?.grade),
   description: raw?.description || raw?.描述 || '',
   cost: Number(raw?.cost ?? raw?.价格 ?? 0),
   stock: raw?.stock ?? raw?.库存,
@@ -167,6 +194,8 @@ function getQualityClass(quality: string): string {
   if (quality.includes('玄')) return 'quality-xuan';
   if (quality.includes('地')) return 'quality-earth';
   if (quality.includes('天')) return 'quality-heaven';
+  if (quality.includes('仙')) return 'quality-immortal';
+  if (quality.includes('神')) return 'quality-divine';
   return 'quality-common';
 }
 
@@ -243,13 +272,14 @@ async function exchangeItem(item: ExchangeItem) {
     const invRoot = (((next as any).角色 ??= {}).背包 ??= {});
     const items = (invRoot.物品 ??= {});
     const itemId = `item_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-    const quality = ensureQualitySuffix(String(item.quality || '凡品'));
+    const qualityChar = normalizeQualityChar(item.quality);
+    const grade = normalizeGrade(item.grade);
     const mappedType = mapItemType(String(item.type || '其他'));
     items[itemId] = {
       物品ID: itemId,
       名称: item.name,
       类型: mappedType,
-      品质: { quality, grade: 0 },
+      品质: { quality: qualityChar, grade },
       数量: 1,
       描述: item.description || `势力兑换所得之物：${item.name}。`,
       ...(mappedType === '秘法'
@@ -271,11 +301,6 @@ async function exchangeItem(item: ExchangeItem) {
     console.error('[SectContribution] exchange failed', e);
     toast.error('兑换失败');
   }
-}
-
-function ensureQualitySuffix(quality: string): string {
-  const q = String(quality || '').trim() || '凡品';
-  return q.endsWith('品') ? q : `${q}品`;
 }
 
 function mapItemType(type: string): string {
@@ -352,7 +377,8 @@ async function generateShopContent() {
   "name": "string（物品名）",
   "icon": "string（1-2字符）",
   "type": "药剂|秘法|装备|材料|其他",
-  "quality": "凡品|黄品|玄品|地品|天品|仙品|神品",
+  "quality": "凡|黄|玄|地|天|仙|神",
+  "grade": number（整数0-10，品质内部阶段/完整度；不与quality绑定，由AI决定）
   "description": "string（20-80字）",
   "cost": number（贡献点）
 }
@@ -648,6 +674,8 @@ ${existingNames.join('，') || '（无）'}
 .quality-xuan { background: rgba(139, 92, 246, 0.2); color: #8b5cf6; }
 .quality-earth { background: rgba(59, 130, 246, 0.2); color: #3b82f6; }
 .quality-heaven { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+.quality-immortal { background: linear-gradient(135deg, rgba(236, 72, 153, 0.22), rgba(219, 39, 119, 0.18)); color: #ec4899; }
+.quality-divine { background: linear-gradient(135deg, rgba(220, 38, 38, 0.22), rgba(185, 28, 28, 0.18)); color: #dc2626; }
 
 .item-desc {
   font-size: 0.75rem;

@@ -836,18 +836,25 @@
                 <div v-show="activeTab === 'inventory'" class="tab-panel">
                   <div class="detail-section">
                     <h5 class="section-title">背包</h5>
-                    <div v-if="selectedPerson.背包?.灵石" class="spirit-stones-grid">
-                      <div class="spirit-stone-item">
-                        <span>下品灵石</span><span>{{ selectedPerson.背包.灵石.下品 || 0 }}</span>
+                    <div v-if="npcCurrencyCards.length" class="currency-summary">
+                      <div class="summary-title">总价值</div>
+                      <div class="summary-value">
+                        {{ formatCurrencyNumber(npcTotalValueInBase) }}
+                        <span class="summary-unit">{{ npcBaseCurrencyLabel }}</span>
                       </div>
-                      <div class="spirit-stone-item">
-                        <span>中品灵石</span><span>{{ selectedPerson.背包.灵石.中品 || 0 }}</span>
-                      </div>
-                      <div class="spirit-stone-item">
-                        <span>上品灵石</span><span>{{ selectedPerson.背包.灵石.上品 || 0 }}</span>
-                      </div>
-                      <div class="spirit-stone-item">
-                        <span>极品灵石</span><span>{{ selectedPerson.背包.灵石.极品 || 0 }}</span>
+                    </div>
+                    <div v-if="npcCurrencyCards.length" class="currency-grid">
+                      <div v-for="c in npcCurrencyCards" :key="c.id" class="currency-card" :class="c.colorClass">
+                        <div class="currency-card-top">
+                          <div class="currency-icon" :class="`icon-${c.colorClass}`">
+                            <Coins :size="32" />
+                          </div>
+                          <div class="currency-info">
+                            <div class="currency-amount">{{ formatCurrencyNumber(c.amount) }}</div>
+                            <div class="currency-label">{{ c.label }}</div>
+                            <div class="currency-sub">{{ c.subLabel }}</div>
+                          </div>
+                        </div>
                       </div>
                     </div>
                     <div class="npc-inventory" style="margin-top: 1rem">
@@ -979,7 +986,7 @@ import type { NpcProfile, Item, BodyPartDevelopment, PrivacyProfile, SaveData } 
 import type { SpiritRoot } from '@/types';
 import {
   Users2, Search,
-  Loader2, ChevronRight, Package, ArrowRightLeft, Eye, EyeOff, Trash2, ArrowLeft, Download, BookOpen
+  Loader2, ChevronRight, Package, ArrowRightLeft, Eye, EyeOff, Trash2, ArrowLeft, Download, BookOpen, Coins
 } from 'lucide-vue-next';
 import { useUIStore } from '@/stores/uiStore';
 import { useCharacterStore } from '@/stores/characterStore';
@@ -987,6 +994,7 @@ import { useGameStateStore } from '@/stores/gameStateStore';
 import { getMemoryTime, getMemoryEvent } from '@/utils/memoryUtils';
 import { isTavernEnv } from '@/utils/tavern';
 import { cloneDeep } from 'lodash';
+import { DEFAULT_BASE_CURRENCY_ID, DEFAULT_CURRENCIES, normalizeBackpackCurrencies } from '@/utils/currencySystem';
 
 /**
  * 提取NPC记忆总结所需的精简存档数据
@@ -1080,6 +1088,13 @@ function normalizeBodyParts(value: unknown): BodyPartDevelopment[] {
   }
   return [];
 }
+
+const formatCurrencyNumber = (value: unknown) => {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  if (Math.abs(n) >= 1e12) return n.toExponential(2);
+  if (Math.abs(n) >= 1e6) return n.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  return n.toLocaleString(undefined, { maximumFractionDigits: 4 });
+};
 
 // 🔥 新架构：从 gameStateStore 获取数据
 const gameStateStore = useGameStateStore();
@@ -1995,6 +2010,106 @@ const hasNpcItems = (person: NpcProfile): boolean => {
   return items ? Object.keys(items).length > 0 : false;
 };
 
+const normalizedNpcBackpack = computed(() => {
+  const raw = selectedPerson.value?.背包 as any;
+  if (!raw || typeof raw !== 'object') return null;
+  const cloned = cloneDeep(raw);
+  try {
+    normalizeBackpackCurrencies(cloned as any);
+  } catch {
+    return cloned;
+  }
+  return cloned;
+});
+
+const npcWallet = computed<Record<string, any>>(() => {
+  const backpack: any = normalizedNpcBackpack.value as any;
+  const wallet = backpack?.货币;
+  if (!wallet || typeof wallet !== 'object' || Array.isArray(wallet)) return {};
+  return wallet as Record<string, any>;
+});
+
+const npcBaseCurrencyId = computed(() => {
+  const backpack: any = normalizedNpcBackpack.value as any;
+  const wallet = npcWallet.value;
+  const raw = backpack?.货币设置?.基准币种;
+  const candidate = typeof raw === 'string' && raw.trim() ? raw.trim() : DEFAULT_BASE_CURRENCY_ID;
+  if (candidate in wallet) return candidate;
+  if (DEFAULT_BASE_CURRENCY_ID in wallet) return DEFAULT_BASE_CURRENCY_ID;
+  const first = Object.keys(wallet)[0];
+  return first || DEFAULT_BASE_CURRENCY_ID;
+});
+
+const npcBaseCurrencyLabel = computed(() => {
+  const wallet = npcWallet.value;
+  const baseId = npcBaseCurrencyId.value;
+  const name = wallet?.[baseId]?.名称;
+  return typeof name === 'string' && name.trim() ? name.trim() : baseId;
+});
+
+const npcTotalValueInBase = computed(() => {
+  const wallet = npcWallet.value;
+  const baseId = npcBaseCurrencyId.value;
+  const baseValueDegree =
+    typeof wallet?.[baseId]?.价值度 === 'number' && Number.isFinite(wallet[baseId].价值度) ? wallet[baseId].价值度 : 1;
+  const denom = baseValueDegree || 1;
+
+  let sum = 0;
+  for (const asset of Object.values(wallet)) {
+    if (!asset || typeof asset !== 'object') continue;
+    const amount = typeof asset.数量 === 'number' && Number.isFinite(asset.数量) ? asset.数量 : 0;
+    const valueDegree = typeof asset.价值度 === 'number' && Number.isFinite(asset.价值度) ? asset.价值度 : 0;
+    sum += (amount * valueDegree) / denom;
+  }
+  return sum;
+});
+
+type NpcCurrencyCard = {
+  id: string;
+  label: string;
+  subLabel: string;
+  amount: number;
+  colorClass: string;
+};
+
+const npcCurrencyCards = computed<NpcCurrencyCard[]>(() => {
+  const wallet = npcWallet.value;
+  const baseId = npcBaseCurrencyId.value;
+  const baseValueDegree =
+    typeof wallet?.[baseId]?.价值度 === 'number' && Number.isFinite(wallet[baseId].价值度) ? wallet[baseId].价值度 : 1;
+  const denom = baseValueDegree || 1;
+
+  const order = ['地球币', '黑龙币', '乾巫币', '宇宙晶', '积分'];
+  const knownIds = new Set(Object.keys(wallet));
+  const extraIds = Array.from(knownIds)
+    .filter((id) => !order.includes(id))
+    .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+  const ids = [...order, ...extraIds].filter((id) => wallet[id]);
+
+  const toBaseValue = (amount: number, valueDegree: number) => (amount * valueDegree) / denom;
+  const getColorClass = (id: string) => {
+    if (id === '地球币') return 'grade-common';
+    if (id === '黑龙币') return 'grade-money';
+    if (id === '乾巫币') return 'grade-rare';
+    if (id === '宇宙晶') return 'grade-epic';
+    if (id === '积分') return 'grade-legend';
+    return 'grade-money';
+  };
+
+  return ids.map((id) => {
+    const asset = wallet[id] || {};
+    const label = typeof asset.名称 === 'string' && asset.名称.trim() ? asset.名称.trim() : id;
+    const amount = typeof asset.数量 === 'number' && Number.isFinite(asset.数量) ? asset.数量 : 0;
+    const valueDegree =
+      typeof asset.价值度 === 'number' && Number.isFinite(asset.价值度)
+        ? asset.价值度
+        : (DEFAULT_CURRENCIES as any)[id]?.价值度 ?? 0;
+    const approx = toBaseValue(amount, valueDegree);
+    const subLabel = `≈ ${formatCurrencyNumber(approx)} ${npcBaseCurrencyLabel.value}`;
+    return { id, label, subLabel, amount, colorClass: getColorClass(id) };
+  });
+});
+
 const getItemQualityClass = (quality?: string): string => {
   if (!quality) return 'quality-unknown';
   return `quality-${quality.toLowerCase()}`;
@@ -2689,6 +2804,144 @@ const confirmDeleteNpc = (person: NpcProfile) => {
   white-space: pre-wrap;
   word-break: break-all;
   margin: 0;
+}
+
+.currency-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  margin-bottom: 0.75rem;
+}
+
+.summary-title {
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.summary-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.summary-unit {
+  margin-left: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  font-weight: 700;
+}
+
+.currency-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.currency-card {
+  position: relative;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.currency-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  opacity: 0.9;
+}
+
+.currency-card.grade-common::before {
+  background: linear-gradient(90deg, #9ca3af, #6b7280);
+}
+
+.currency-card.grade-rare::before {
+  background: linear-gradient(90deg, #3b82f6, #2563eb);
+}
+
+.currency-card.grade-epic::before {
+  background: linear-gradient(90deg, #8b5cf6, #7c3aed);
+}
+
+.currency-card.grade-legend::before {
+  background: linear-gradient(90deg, #f59e0b, #d97706);
+}
+
+.currency-card.grade-money::before {
+  background: linear-gradient(90deg, #22c55e, #16a34a);
+}
+
+.currency-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.08);
+}
+
+.currency-card-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.currency-icon {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+
+.icon-grade-common {
+  color: #9ca3af;
+}
+
+.icon-grade-rare {
+  color: #3b82f6;
+}
+
+.icon-grade-epic {
+  color: #8b5cf6;
+}
+
+.icon-grade-legend {
+  color: #f59e0b;
+}
+
+.icon-grade-money {
+  color: #22c55e;
+}
+
+.currency-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.currency-amount {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--color-text);
+  line-height: 1.1;
+}
+
+.currency-label {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  font-weight: 700;
+}
+
+.currency-sub {
+  margin-top: 2px;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  opacity: 0.95;
 }
 
 .spirit-stones-grid {

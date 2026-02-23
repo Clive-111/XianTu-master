@@ -333,7 +333,7 @@ const autoTranslateMap: Record<string, string> = {
   '势力范围': 'Territory', '影响范围': 'Influence', '控制区域': 'Controlled Areas',
   '战略价值': 'Strategic Value', '加入条件': 'Join Requirements', '加入好处': 'Benefits',
   '申请加入': 'Apply', '我的势力身份': 'My Sect Status', '职位': 'Position',
-  '贡献点': 'Contribution', '加入时间': 'Join Date', '势力势力': 'Sect Actions',
+  '贡献点': 'Contribution', '加入时间': 'Join Date',
   '势力任务': 'Sect Quests', '贡献兑换': 'Contribution Exchange', '势力藏书': 'Sect Library',
   '同门师兄弟': 'Fellow Disciples', '搜索人物...': 'Search people...',
   '正在读取人际关系...': 'Loading relationships...', '尚未建立人际关系': 'No relationships yet',

@@ -480,9 +480,9 @@ function repairItem(item: Item): Item {
     repaired.品质 = { quality: '凡', grade: 1 };
   } else {
     const validQualities = ['凡', '黄', '玄', '地', '天', '仙', '神'];
-    if (!validQualities.includes(repaired.品质.quality)) {
-      repaired.品质.quality = '凡';
-    }
+    const rawQ = (repaired.品质 as any).quality;
+    const q = typeof rawQ === 'string' ? rawQ.trim() : '';
+    repaired.品质.quality = (validQualities.includes(q) ? q : '凡') as any;
     repaired.品质.grade = validateNumber(repaired.品质.grade, 0, 10, 1) as GradeType;
   }
 
