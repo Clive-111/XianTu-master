@@ -53,6 +53,49 @@ function applyPlainObjectPatchReplacingArrays(target: PlainObject, patch: PlainO
   }
 }
 
+function normalizeCurrencyName(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function findCurrencyIdByName(wallet: Record<string, unknown>, name: string): string | null {
+  const target = normalizeCurrencyName(name);
+  if (!target) return null;
+  for (const [id, entry] of Object.entries(wallet)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const entryName = normalizeCurrencyName((entry as any).名称);
+    const entryId = normalizeCurrencyName((entry as any).币种);
+    if (entryName && entryName === target) return id;
+    if (entryId && entryId === target) return id;
+  }
+  return null;
+}
+
+function sanitizeCurrencyWalletPatch(saveData: PlainObject, walletPath: string, patchWallet: PlainObject): PlainObject {
+  const wallet = get(saveData, walletPath);
+  if (!isPlainObject(wallet) || !isPlainObject(patchWallet)) return patchWallet;
+  const sanitized = cloneDeep(patchWallet) as PlainObject;
+  for (const [incomingId, incoming] of Object.entries(patchWallet)) {
+    if (!isPlainObject(incoming)) continue;
+    if (incomingId in wallet) continue;
+    const incomingName = normalizeCurrencyName((incoming as any).名称) || normalizeCurrencyName((incoming as any).币种);
+    const redirectKey = incomingName ? findCurrencyIdByName(wallet as Record<string, unknown>, incomingName) : null;
+    if (redirectKey) {
+      const amount = typeof (incoming as any).数量 === 'number' ? (incoming as any).数量 : 0;
+      if (amount !== 0) {
+        const targetAmountPath = `${walletPath}.${redirectKey}.数量`;
+        const current = get(saveData, targetAmountPath, 0);
+        if (typeof current === 'number') {
+          set(saveData, targetAmountPath, current + amount);
+        }
+      }
+      delete (sanitized as any)[incomingId];
+      continue;
+    }
+    delete (sanitized as any)[incomingId];
+  }
+  return sanitized;
+}
+
 export interface ProcessOptions {
   onStreamChunk?: (chunk: string) => void;
   onStreamComplete?: () => void;
@@ -2657,6 +2700,7 @@ ${saveDataJson}`;
 
   private executeCommand(command: { action: string; key: string; value?: unknown }, saveData: SaveData): void {
     const { action, key, value } = command;
+    let effectiveValue = value;
 
     if (!action || !key) {
       throw new Error('指令格式错误：缺少 action 或 key');
@@ -2702,14 +2746,28 @@ ${saveDataJson}`;
     });
 
     if (action === 'set' && isArrayField) {
-      if (value === null || value === undefined) {
+      if (effectiveValue === null || effectiveValue === undefined) {
         console.warn(`[AI双向系统] 阻止将数组字段 ${path} 设为 null/undefined，改为空数组`);
         set(saveData, path, []);
         return;
       }
-      if (!Array.isArray(value)) {
+      if (!Array.isArray(effectiveValue)) {
         console.warn(`[AI双向系统] 阻止将数组字段 ${path} 设为非数组值，保持原值`);
         return;
+      }
+    }
+
+    if (action === 'set' && isPlainObject(effectiveValue)) {
+      const walletPathMatch = path.match(/^(角色\.背包\.货币|社交\.关系\.[^.]+\.背包\.货币)$/);
+      const backpackPathMatch = path.match(/^(角色\.背包|社交\.关系\.[^.]+\.背包)$/);
+      if (walletPathMatch) {
+        effectiveValue = sanitizeCurrencyWalletPatch(saveData as PlainObject, walletPathMatch[1], effectiveValue as PlainObject);
+      } else if (backpackPathMatch) {
+        const cloned = cloneDeep(effectiveValue) as any;
+        if (isPlainObject(cloned.货币)) {
+          cloned.货币 = sanitizeCurrencyWalletPatch(saveData as PlainObject, `${path}.货币`, cloned.货币);
+        }
+        effectiveValue = cloned;
       }
     }
 
@@ -2728,10 +2786,10 @@ ${saveDataJson}`;
         '社交.记忆',
         '社交.势力',
       ];
-      if (protectedModulePaths.includes(path) && isPlainObject(value)) {
+      if (protectedModulePaths.includes(path) && isPlainObject(effectiveValue)) {
         const existing = get(saveData, path);
         if (isPlainObject(existing)) {
-          const merged = mergePlainObjectsReplacingArrays(existing, value);
+          const merged = mergePlainObjectsReplacingArrays(existing, effectiveValue);
           console.log(`[AI双向系统] 保护模块 ${path}：使用合并而非覆盖`);
           set(saveData, path, merged);
           return;
@@ -2739,14 +2797,14 @@ ${saveDataJson}`;
       }
 
       const isNpcRoot = segments.length === 3 && segments[0] === '社交' && segments[1] === '关系';
-      if (isNpcRoot && isPlainObject(value)) {
-        if (playerName && typeof (value as any).名字 === 'string' && (value as any).名字.trim() === playerName) {
+      if (isNpcRoot && isPlainObject(effectiveValue)) {
+        if (playerName && typeof (effectiveValue as any).名字 === 'string' && (effectiveValue as any).名字.trim() === playerName) {
           console.warn(`[AI双向系统] 阻止将玩家本人写入社交.关系: ${path}`);
           return;
         }
         const existingNpc = get(saveData, path);
         const baseNpc = isPlainObject(existingNpc) ? existingNpc : {};
-        const mergedNpc = mergePlainObjectsReplacingArrays(baseNpc, value);
+        const mergedNpc = mergePlainObjectsReplacingArrays(baseNpc, effectiveValue);
         if (typeof (mergedNpc as any).名字 !== 'string' || !(mergedNpc as any).名字) {
           (mergedNpc as any).名字 = segments[2];
         }
@@ -2758,13 +2816,82 @@ ${saveDataJson}`;
         }
       }
     }
+
+    // 🛡️ 货币set拦截：AI用未知ID创建货币时，按名称匹配已有货币并重定向
+    if (action === 'set') {
+      const currencySetMatch = path.match(
+        /^(角色\.背包\.货币|社交\.关系\.[^.]+\.背包\.货币)\.([^.]+)$/
+      );
+      if (currencySetMatch && isPlainObject(effectiveValue)) {
+        const walletPath = currencySetMatch[1];
+        const currencyId = currencySetMatch[2];
+        const wallet = get(saveData, walletPath) as Record<string, any> | undefined;
+
+        if (!(wallet && currencyId in wallet)) {
+          // ID 不存在 → 按名称查找匹配的已有货币
+          const newName = (effectiveValue as any)?.名称;
+          let redirectKey: string | null = null;
+          if (newName && wallet && typeof wallet === 'object') {
+            redirectKey = findCurrencyIdByName(wallet, newName);
+          }
+          if (redirectKey) {
+            // 名称匹配到已有货币 → 将数量加到已有货币上
+            const amount = typeof (effectiveValue as any)?.数量 === 'number' ? (effectiveValue as any).数量 : 0;
+            if (amount !== 0) {
+              const targetAmountPath = `${walletPath}.${redirectKey}.数量`;
+              const current = get(saveData, targetAmountPath, 0);
+              if (typeof current === 'number') {
+                set(saveData, targetAmountPath, current + amount);
+              }
+            }
+            console.warn(
+              `[AI双向系统] 货币ID "${currencyId}" 不存在，但名称 "${newName}" 匹配到已有货币 "${redirectKey}"，已重定向（数量+${(effectiveValue as any)?.数量 ?? 0}）`
+            );
+            return;
+          } else {
+            console.warn(
+              `[AI双向系统] 阻止创建未知货币 "${currencyId}"（名称="${newName}"，无匹配已有货币）`
+            );
+            return;
+          }
+        }
+      }
+    }
+
     switch (action) {
       case 'set':
-        set(saveData, path, value);
+        set(saveData, path, effectiveValue);
         break;
 
       case 'add': {
-        const currentValue = get(saveData, path, 0);
+        // 🛡️ 货币add拦截：未知ID按名称匹配已有货币并重定向path
+        let effectivePath = path;
+        const currencyPathMatch = path.match(
+          /^(角色\.背包\.货币|社交\.关系\.[^.]+\.背包\.货币)\.([^.]+)\.数量$/
+        );
+        if (currencyPathMatch) {
+          const walletPath = currencyPathMatch[1];
+          const currencyId = currencyPathMatch[2];
+          const wallet = get(saveData, walletPath) as Record<string, unknown> | undefined;
+
+          if (!wallet || typeof wallet !== 'object' || !(currencyId in wallet)) {
+            // ID不存在 → 尝试按名称匹配
+            const redirectKey = wallet ? findCurrencyIdByName(wallet, currencyId) : null;
+            if (redirectKey) {
+              effectivePath = `${walletPath}.${redirectKey}.数量`;
+              console.warn(
+                `[AI双向系统] 货币ID "${currencyId}" 不存在，名称匹配到 "${redirectKey}"，已重定向 path`
+              );
+            } else {
+              console.warn(
+                `[AI双向系统] 货币ID "${currencyId}" 不存在且无名称匹配，已拦截（path=${path}）`
+              );
+              break;
+            }
+          }
+        }
+
+        const currentValue = get(saveData, effectivePath, 0);
         if (typeof currentValue !== 'number' || typeof value !== 'number') {
           throw new Error(`ADD操作要求数值类型，但得到: ${typeof currentValue}, ${typeof value}`);
         }
