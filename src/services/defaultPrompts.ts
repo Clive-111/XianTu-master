@@ -567,7 +567,7 @@ export function getSystemPrompts(): Record<string, PromptDefinition> {
 □ 时间：set \`元数据.时间\` + set \`角色.身份.出生日期\`
 □ 位置：set \`角色.位置\` {描述,x,y,原能浓度}
 □ 声望：set \`角色.属性.声望\`
-□ 资源：set \`角色.背包.灵石\`
+□ 资源：set \`角色.背包.货币\`
 □ NPC：set \`社交.关系.{NPC名}\`（0-3个重要人物）
 
 ## 🔴 输出格式（必须严格遵守）

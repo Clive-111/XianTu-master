@@ -59,7 +59,10 @@ export async function initializeCharacterOffline(
       位置: playerStatus.位置 as any,
       效果: [],
       背包: {
-        灵石: { 下品: 10, 中品: 0, 上品: 0, 极品: 0 },
+        货币: {
+          华夏币: { 币种: '华夏币', 名称: '华夏币', 数量: 1000000, 价值度: 0.000001 },
+          黑龙币: { 币种: '黑龙币', 名称: '黑龙币', 数量: 10, 价值度: 1 },
+        },
         物品: {
           consumable_xinshou_danyao_01: {
             物品ID: 'consumable_xinshou_danyao_01',

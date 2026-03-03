@@ -189,7 +189,7 @@
                         ><span class="info-value">{{ getNpcAge(selectedPerson) }}</span>
                       </div>
                       <div class="info-item-row">
-                        <span class="info-label">基因</span
+                        <span class="info-label">基因天赋</span
                         ><span class="info-value">{{ getNpcSpiritRoot(selectedPerson) }}</span>
                       </div>
                       <div class="info-item-row" v-if="selectedPerson.当前位置">
@@ -1629,7 +1629,9 @@ const getNpcRealm = (npc: NpcProfile): string => {
 
 // 获取NPC基因信息
 const getNpcSpiritRoot = (npc: NpcProfile): string => {
-  return formatSpiritRoot(npc.基因);
+  const anyNpc = npc as any;
+  const fromTalent = anyNpc?.基因天赋;
+  return formatSpiritRoot(fromTalent ?? npc.基因);
 };
 
 // 获取NPC出生信息
@@ -1726,7 +1728,11 @@ const formatSpiritRootTier = (tier: unknown): string => {
 // 格式化基因显示
 const formatSpiritRoot = (spiritRoot: string | SpiritRoot | { 名称?: string; 品级?: string; 描述?: string } | undefined): string => {
   if (!spiritRoot) return '未知';
-  if (typeof spiritRoot === 'string') return spiritRoot;
+  if (typeof spiritRoot === 'string') {
+    const s = spiritRoot.trim();
+    if (!s || s === '五行杂基因') return '未知';
+    return s;
+  }
   // ????????
   if (typeof spiritRoot === 'object') {
     const typedSpiritRoot = spiritRoot as {
@@ -2079,7 +2085,7 @@ const npcCurrencyCards = computed<NpcCurrencyCard[]>(() => {
     typeof wallet?.[baseId]?.价值度 === 'number' && Number.isFinite(wallet[baseId].价值度) ? wallet[baseId].价值度 : 1;
   const denom = baseValueDegree || 1;
 
-  const order = ['地球币', '黑龙币', '乾巫币', '宇宙晶', '积分'];
+  const order = ['华夏币', '黑龙币', '乾巫币', '宇宙币', '宇宙晶', '混元单位', '重宝点', '至宝点', '积分'];
   const knownIds = new Set(Object.keys(wallet));
   const extraIds = Array.from(knownIds)
     .filter((id) => !order.includes(id))
@@ -2088,10 +2094,14 @@ const npcCurrencyCards = computed<NpcCurrencyCard[]>(() => {
 
   const toBaseValue = (amount: number, valueDegree: number) => (amount * valueDegree) / denom;
   const getColorClass = (id: string) => {
-    if (id === '地球币') return 'grade-common';
+    if (id === '华夏币') return 'grade-common';
     if (id === '黑龙币') return 'grade-money';
     if (id === '乾巫币') return 'grade-rare';
+    if (id === '宇宙币') return 'grade-rare';
     if (id === '宇宙晶') return 'grade-epic';
+    if (id === '混元单位') return 'grade-epic';
+    if (id === '重宝点') return 'grade-legend';
+    if (id === '至宝点') return 'grade-legend';
     if (id === '积分') return 'grade-legend';
     return 'grade-money';
   };
@@ -2595,7 +2605,7 @@ const exportToWorldBook = async () => {
       entryContent += `- 出生日期：${birthDate.年}年${birthDate.月}月${birthDate.日}日\n`;
     }
     entryContent += `- 境界：${getNpcRealm(npc)}\n`;
-    entryContent += `- 基因：${getNpcSpiritRoot(npc)}\n`;
+    entryContent += `- 基因天赋：${getNpcSpiritRoot(npc)}\n`;
     if (npc.势力归属) entryContent += `- 势力：${npc.势力归属}\n`;
     if (npc.出生) entryContent += `- 出生地：${getNpcOrigin(npc.出生)}\n`;
     if (npc.当前位置?.描述) entryContent += `- 当前位置：${npc.当前位置.描述}\n`;
@@ -2646,19 +2656,6 @@ const exportToWorldBook = async () => {
         if (item.描述) entryContent += `：${item.描述}`;
         entryContent += `\n`;
       });
-    }
-
-    // 灵石
-    if (npc.背包?.灵石) {
-      const stones = npc.背包.灵石;
-      const total = (stones.下品 || 0) + (stones.中品 || 0) + (stones.上品 || 0) + (stones.极品 || 0);
-      if (total > 0) {
-        entryContent += `\n**灵石**\n`;
-        if (stones.下品) entryContent += `- 下品：${stones.下品}\n`;
-        if (stones.中品) entryContent += `- 中品：${stones.中品}\n`;
-        if (stones.上品) entryContent += `- 上品：${stones.上品}\n`;
-        if (stones.极品) entryContent += `- 极品：${stones.极品}\n`;
-      }
     }
 
     // 与玩家关系

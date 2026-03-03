@@ -64,13 +64,13 @@
           <button class="link" @click="sendPrompt(`我想向${playerSectName}副首领「${sectLeadership.副首领}」请教`)">请教</button>
         </div>
         <div class="leader-item" v-if="sectLeadership.长老">
-          <span class="role">长老</span>
+          <span class="role">巡察使</span>
           <span class="name">{{ sectLeadership.长老 }}</span>
           <span class="realm" v-if="sectLeadership.长老修为">{{ sectLeadership.长老修为 }}</span>
-          <button class="link" @click="sendPrompt(`我想拜见${playerSectName}长老「${sectLeadership.长老}」`)">拜见</button>
+          <button class="link" @click="sendPrompt(`我想拜见${playerSectName}巡察使「${sectLeadership.长老}」`)">拜见</button>
         </div>
         <div class="leader-item" v-if="sectLeadership.执事数量">
-          <span class="role">执事数量</span>
+          <span class="role">监察使数量</span>
           <span class="name">{{ sectLeadership.执事数量 }}位</span>
         </div>
         <div class="leader-item" v-if="sectLeadership.最强修为">
@@ -207,15 +207,20 @@ const leaderInfo = computed(() => {
 // 成员分类
 const memberTabs = [
   { key: 'all', label: '全部', icon: Users },
-  { key: '执事', label: '执事', icon: Crown },
-  { key: '精英', label: '精英', icon: UserCircle },
+  { key: '高层', label: '高层', icon: Crown },
+  { key: '核心', label: '核心', icon: UserCircle },
   { key: '同辈', label: '同辈', icon: User }
 ];
 
 // 玩家势力信息
 const playerSectInfo = computed(() => gameStateStore.sectMemberInfo);
 const playerSectName = computed(() => leaderInfo.value.sectName || playerSectInfo.value?.势力名称 || '未加入势力');
-const playerPosition = computed(() => leaderInfo.value.position || playerSectInfo.value?.职位 || '散修');
+const playerPosition = computed(() => {
+  const raw = String(leaderInfo.value.position || playerSectInfo.value?.职位 || '散修');
+  if (raw === '执事') return '监察使';
+  if (raw === '长老') return '巡察使';
+  return raw;
+});
 const playerContribution = computed(() => playerSectInfo.value?.贡献 || 0);
 const playerReputation = computed(() => playerSectInfo.value?.声望 || 0);
 const playerJoinDate = computed(() => playerSectInfo.value?.加入日期 || '');
@@ -320,10 +325,11 @@ function getRelationText(favorability: number | undefined): string {
 // 获取成员分类
 function getCategory(position: string | undefined): string {
   if (!position) return '同辈';
-  if (position.includes('首领') || position.includes('馆主')) return '执事';
-  if (position.includes('副首领') || position.includes('副馆主')) return '执事';
-  if (position.includes('执事') || position.includes('长老')) return '执事';
-  if (position.includes('精英') || position.includes('核心')) return '精英';
+  if (position.includes('首领') || position.includes('馆主')) return '高层';
+  if (position.includes('副首领') || position.includes('副馆主')) return '高层';
+  if (position.includes('长老') || position.includes('巡察使')) return '高层';
+  if (position.includes('执事') || position.includes('监察使')) return '高层';
+  if (position.includes('精英') || position.includes('核心')) return '核心';
   return '同辈';
 }
 
@@ -331,8 +337,9 @@ function getCategory(position: string | undefined): string {
 function getPositionClass(position: string): string {
   if (position.includes('首领') || position.includes('馆主')) return 'position-leader';
   if (position.includes('副首领') || position.includes('副馆主')) return 'position-leader';
-  if (position.includes('执事')) return 'position-elder';
-  if (position.includes('精英')) return 'position-true';
+  if (position.includes('长老') || position.includes('巡察使')) return 'position-leader';
+  if (position.includes('执事') || position.includes('监察使')) return 'position-elder';
+  if (position.includes('精英') || position.includes('核心')) return 'position-true';
   if (position.includes('正式')) return 'position-inner';
   return 'position-outer';
 }
@@ -392,9 +399,9 @@ async function generateLeadership() {
   "首领": "string（名字）",
   "首领修为": "string（境界）",
   "副首领": "string（可选）",
-  "长老": "string（可选）",
+  "长老": "string（可选，称谓也可叫巡察使）",
   "长老修为": "string（可选）",
-  "执事数量": number,
+  "执事数量": number（也可理解为监察使数量）,
   "最强修为": "string",
   "综合战力": number（1-100）
 }

@@ -399,15 +399,9 @@
                         <span class="lbl">{{ t('物品') }}</span>
                      </div>
                       <div class="inv-stat">
-                        <span class="num gold-text">{{ spiritStoneEquivalent }}</span>
-                        <span class="lbl">{{ t('灵石折算') }}</span>
+                        <span class="num gold-text">{{ totalCurrencyInBase }}</span>
+                        <span class="lbl">{{ t('总资产折算') }}</span>
                      </div>
-                  </div>
-                  <div class="spirit-stones-grid">
-                    <div class="stone-kv"><span class="k">{{ t('下品') }}</span><span class="v">{{ getSpiritStoneCount('下品') }}</span></div>
-                    <div class="stone-kv"><span class="k">{{ t('中品') }}</span><span class="v">{{ getSpiritStoneCount('中品') }}</span></div>
-                    <div class="stone-kv"><span class="k">{{ t('上品') }}</span><span class="v">{{ getSpiritStoneCount('上品') }}</span></div>
-                    <div class="stone-kv"><span class="k">{{ t('极品') }}</span><span class="v">{{ getSpiritStoneCount('极品') }}</span></div>
                   </div>
                 </section>
 
@@ -511,6 +505,7 @@ import { calculateFinalAttributes } from '@/utils/attributeCalculation';
 import { calculateAgeFromBirthdate, type GameTime as LifespanGameTime } from '@/utils/lifespanCalculator';
 import { formatRealmWithStage } from '@/utils/realmUtils';
 import { isTavernEnv } from '@/utils/tavern';
+import { DEFAULT_BASE_CURRENCY_ID } from '@/utils/currencySystem';
 import type { DaoData, InnateAttributes, Inventory, Item, ItemQuality, MasteredSkill, NpcProfile, SaveData, TechniqueItem } from '@/types/game';
 import type { Origin, TalentTier, SpiritRoot } from '@/types';
 import {
@@ -708,19 +703,20 @@ const inventoryItemCount = computed(() => {
   return Object.keys(items).length;
 });
 
-type SpiritStoneGrade = '下品' | '中品' | '上品' | '极品';
-const getSpiritStoneCount = (grade: SpiritStoneGrade): number => {
-  const stones = inventory.value?.灵石;
-  if (!stones) return 0;
-  return stones[grade] ?? 0;
-};
-
-const spiritStoneEquivalent = computed(() => {
-  const low = getSpiritStoneCount('下品');
-  const mid = getSpiritStoneCount('中品');
-  const high = getSpiritStoneCount('上品');
-  const top = getSpiritStoneCount('极品');
-  return low + mid * 100 + high * 10000 + top * 1000000;
+const totalCurrencyInBase = computed(() => {
+  const wallet: any = inventory.value?.货币;
+  if (!wallet || typeof wallet !== 'object') return 0;
+  const baseId = (inventory.value as any)?.货币设置?.基准币种 || DEFAULT_BASE_CURRENCY_ID;
+  const baseVD = typeof wallet?.[baseId]?.价值度 === 'number' && Number.isFinite(wallet[baseId].价值度) ? wallet[baseId].价值度 : 1;
+  const denom = baseVD || 1;
+  let sum = 0;
+  for (const asset of Object.values(wallet)) {
+    if (!asset || typeof asset !== 'object') continue;
+    const amount = typeof (asset as any).数量 === 'number' && Number.isFinite((asset as any).数量) ? (asset as any).数量 : 0;
+    const vd = typeof (asset as any).价值度 === 'number' && Number.isFinite((asset as any).价值度) ? (asset as any).价值度 : 0;
+    sum += (amount * vd) / denom;
+  }
+  return sum;
 });
 
 const inventoryPreviewItems = computed<Item[]>(() => {

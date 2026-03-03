@@ -553,7 +553,6 @@ import QuantitySelectModal from '@/components/common/QuantitySelectModal.vue'
 import {
   DEFAULT_BASE_CURRENCY_ID,
   DEFAULT_CURRENCIES,
-  syncWalletToLegacySpiritStones,
   normalizeInventoryCurrencies,
 } from '@/utils/currencySystem'
 
@@ -1347,7 +1346,7 @@ const totalValueInBase = computed(() => {
 const currentMarketLabel = computed(() => {
   const loc = marketLocationKey.value
   if (!loc) return ''
-  const m = getMarketMultiplier('灵石_下品')
+  const m = getMarketMultiplier(baseCurrencyId.value)
   if (m === 1) return `当前地区：${loc}（汇率平稳）`
   return `当前地区：${loc}（汇率波动系数：${m.toFixed(3)}）`
 })
@@ -1370,13 +1369,15 @@ const currencyCards = computed<CurrencyCard[]>(() => {
   const wallet: Record<string, any> = inv?.货币 && typeof inv.货币 === 'object' ? inv.货币 : {}
 
   const order = [
-    '灵石_下品',
-    '灵石_中品',
-    '灵石_上品',
-    '灵石_极品',
-    '铜币',
-    '银两',
-    '金锭',
+    '华夏币',
+    '黑龙币',
+    '乾巫币',
+    '宇宙币',
+    '宇宙晶',
+    '混元单位',
+    '重宝点',
+    '至宝点',
+    '积分',
   ]
 
   const knownIds = new Set(Object.keys(wallet))
@@ -1395,15 +1396,13 @@ const currencyCards = computed<CurrencyCard[]>(() => {
 
   const makeExchange = (id: string) => {
     const fee = 0.02
-    const baseRatio = 100
     const map: Record<string, { up?: string; down?: string }> = {
-      灵石_下品: { up: '灵石_中品' },
-      灵石_中品: { up: '灵石_上品', down: '灵石_下品' },
-      灵石_上品: { up: '灵石_极品', down: '灵石_中品' },
-      灵石_极品: { down: '灵石_上品' },
-      铜币: { up: '银两' },
-      银两: { up: '金锭', down: '铜币' },
-      金锭: { down: '银两' },
+      华夏币: { up: '黑龙币' },
+      黑龙币: { up: '乾巫币', down: '华夏币' },
+      乾巫币: { up: '宇宙币', down: '黑龙币' },
+      宇宙币: { up: '宇宙晶', down: '乾巫币' },
+      宇宙晶: { up: '混元单位', down: '宇宙币' },
+      混元单位: { down: '宇宙晶' },
     }
     const pair = map[id]
     if (!pair) return {}
@@ -1412,7 +1411,16 @@ const currencyCards = computed<CurrencyCard[]>(() => {
     const out: any = {}
     if (pair.up) {
       const toMult = getMarketMultiplier(pair.up)
-      const ratio = toMult / fromMult
+      const fromVD =
+        typeof wallet[id]?.价值度 === 'number' && Number.isFinite(wallet[id].价值度)
+          ? wallet[id].价值度
+          : (DEFAULT_CURRENCIES as any)[id]?.价值度 ?? 0
+      const toVD =
+        typeof wallet[pair.up]?.价值度 === 'number' && Number.isFinite(wallet[pair.up].价值度)
+          ? wallet[pair.up].价值度
+          : (DEFAULT_CURRENCIES as any)[pair.up]?.价值度 ?? 0
+      const ratio = fromVD > 0 && toVD > 0 ? (toVD * toMult) / (fromVD * fromMult) : toMult / fromMult
+      const baseRatio = fromVD > 0 && toVD > 0 ? 1 : 100
       const cost = Math.max(1, Math.ceil(baseRatio * ratio * (1 + fee)))
       out.exchangeUp = {
         cost,
@@ -1421,8 +1429,17 @@ const currencyCards = computed<CurrencyCard[]>(() => {
     }
     if (pair.down) {
       const toMult = getMarketMultiplier(pair.down)
-      const ratio = toMult / fromMult
-      const yieldAmount = Math.max(1, Math.floor((baseRatio / ratio) * (1 - fee)))
+      const fromVD =
+        typeof wallet[id]?.价值度 === 'number' && Number.isFinite(wallet[id].价值度)
+          ? wallet[id].价值度
+          : (DEFAULT_CURRENCIES as any)[id]?.价值度 ?? 0
+      const toVD =
+        typeof wallet[pair.down]?.价值度 === 'number' && Number.isFinite(wallet[pair.down].价值度)
+          ? wallet[pair.down].价值度
+          : (DEFAULT_CURRENCIES as any)[pair.down]?.价值度 ?? 0
+      const ratio = fromVD > 0 && toVD > 0 ? (fromVD * fromMult) / (toVD * toMult) : fromMult / toMult
+      const baseRatio = fromVD > 0 && toVD > 0 ? 1 : 100
+      const yieldAmount = Math.max(1, Math.floor(baseRatio * ratio * (1 - fee)))
       out.exchangeDown = {
         yield: yieldAmount,
         title: `分解：1 ${wallet[id]?.名称 ?? id} → ${yieldAmount} ${wallet[pair.down]?.名称 ?? pair.down}（波动系数比值：${ratio.toFixed(3)}）`,
@@ -1446,7 +1463,17 @@ const currencyCards = computed<CurrencyCard[]>(() => {
     const subLabel = `≈ ${formatNumber(approx)} ${baseCurrencyLabel.value}`
 
     const colorClass =
-      id.startsWith('灵石_') ? (id === '灵石_极品' ? 'grade-legend' : id === '灵石_上品' ? 'grade-epic' : id === '灵石_中品' ? 'grade-rare' : 'grade-common') : 'grade-money'
+      id === '华夏币'
+        ? 'grade-common'
+        : id === '黑龙币'
+          ? 'grade-money'
+          : id === '乾巫币' || id === '宇宙币'
+            ? 'grade-rare'
+            : id === '宇宙晶' || id === '混元单位'
+              ? 'grade-epic'
+              : id === '重宝点' || id === '至宝点' || id === '积分'
+                ? 'grade-legend'
+                : 'grade-money'
 
     const canDelete = true
 
@@ -1476,7 +1503,6 @@ const confirmDeleteCurrency = (currencyId: string) => {
       inv.货币设置.基准币种 = remaining.includes(DEFAULT_BASE_CURRENCY_ID) ? DEFAULT_BASE_CURRENCY_ID : remaining[0] || DEFAULT_BASE_CURRENCY_ID
     }
 
-    syncWalletToLegacySpiritStones(inv)
     await characterStore.saveCurrentGame()
     toast.success('币种已删除')
   }
@@ -1492,19 +1518,17 @@ const handleExchange = async (fromCurrencyId: string, direction: 'up' | 'down') 
   if (!wallet || typeof wallet !== 'object') return
 
   const map: Record<string, { up?: string; down?: string }> = {
-    灵石_下品: { up: '灵石_中品' },
-    灵石_中品: { up: '灵石_上品', down: '灵石_下品' },
-    灵石_上品: { up: '灵石_极品', down: '灵石_中品' },
-    灵石_极品: { down: '灵石_上品' },
-    铜币: { up: '银两' },
-    银两: { up: '金锭', down: '铜币' },
-    金锭: { down: '银两' },
+    华夏币: { up: '黑龙币' },
+    黑龙币: { up: '乾巫币', down: '华夏币' },
+    乾巫币: { up: '宇宙币', down: '黑龙币' },
+    宇宙币: { up: '宇宙晶', down: '乾巫币' },
+    宇宙晶: { up: '混元单位', down: '宇宙币' },
+    混元单位: { down: '宇宙晶' },
   }
   const pair = map[fromCurrencyId]
   if (!pair) return
 
   const fee = 0.02
-  const baseRatio = 100
   const fromMult = getMarketMultiplier(fromCurrencyId)
 
   const ensureAsset = (id: string) => {
@@ -1521,7 +1545,16 @@ const handleExchange = async (fromCurrencyId: string, direction: 'up' | 'down') 
   if (direction === 'up' && pair.up) {
     ensureAsset(pair.up)
     const toMult = getMarketMultiplier(pair.up)
-    const ratio = toMult / fromMult
+    const fromVD =
+      typeof wallet[fromCurrencyId].价值度 === 'number' && Number.isFinite(wallet[fromCurrencyId].价值度)
+        ? wallet[fromCurrencyId].价值度
+        : (DEFAULT_CURRENCIES as any)[fromCurrencyId]?.价值度 ?? 0
+    const toVD =
+      typeof wallet[pair.up].价值度 === 'number' && Number.isFinite(wallet[pair.up].价值度)
+        ? wallet[pair.up].价值度
+        : (DEFAULT_CURRENCIES as any)[pair.up]?.价值度 ?? 0
+    const ratio = fromVD > 0 && toVD > 0 ? (toVD * toMult) / (fromVD * fromMult) : toMult / fromMult
+    const baseRatio = fromVD > 0 && toVD > 0 ? 1 : 100
     const cost = Math.max(1, Math.ceil(baseRatio * ratio * (1 + fee)))
     if (fromAmount < cost) return
 
@@ -1537,8 +1570,17 @@ const handleExchange = async (fromCurrencyId: string, direction: 'up' | 'down') 
     if (fromAmount < 1) return
     ensureAsset(pair.down)
     const toMult = getMarketMultiplier(pair.down)
-    const ratio = toMult / fromMult
-    const yieldAmount = Math.max(1, Math.floor((baseRatio / ratio) * (1 - fee)))
+    const fromVD =
+      typeof wallet[fromCurrencyId].价值度 === 'number' && Number.isFinite(wallet[fromCurrencyId].价值度)
+        ? wallet[fromCurrencyId].价值度
+        : (DEFAULT_CURRENCIES as any)[fromCurrencyId]?.价值度 ?? 0
+    const toVD =
+      typeof wallet[pair.down].价值度 === 'number' && Number.isFinite(wallet[pair.down].价值度)
+        ? wallet[pair.down].价值度
+        : (DEFAULT_CURRENCIES as any)[pair.down]?.价值度 ?? 0
+    const ratio = fromVD > 0 && toVD > 0 ? (fromVD * fromMult) / (toVD * toMult) : fromMult / toMult
+    const baseRatio = fromVD > 0 && toVD > 0 ? 1 : 100
+    const yieldAmount = Math.max(1, Math.floor(baseRatio * ratio * (1 - fee)))
 
     wallet[fromCurrencyId].数量 = fromAmount - 1
     wallet[pair.down].数量 = (wallet[pair.down].数量 as number) + yieldAmount
@@ -1547,7 +1589,6 @@ const handleExchange = async (fromCurrencyId: string, direction: 'up' | 'down') 
     setMarketMultiplier(fromCurrencyId, fromMult * (1 - clamp(yieldAmount / 120000, 0, 0.006)))
   }
 
-  syncWalletToLegacySpiritStones(inv)
   await characterStore.saveCurrentGame()
 }
 

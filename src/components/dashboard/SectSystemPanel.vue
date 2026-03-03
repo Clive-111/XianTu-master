@@ -10,7 +10,7 @@
             <div class="sect-name">
               <span v-if="activeSectName">{{ activeSectName }}</span>
               <span v-else>势力</span>
-              <span v-if="activeSectName && playerRole" class="role-pill" :class="rolePillClass">{{ playerRole }}</span>
+              <span v-if="activeSectName && playerRole" class="role-pill" :class="rolePillClass">{{ playerRoleDisplay }}</span>
               <span v-else-if="!activeSectName" class="role-pill none">未加入</span>
             </div>
             <div class="sect-subtitle">
@@ -68,7 +68,7 @@ import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Home, Users, BookOpen, Coins, Building2, Swords, ClipboardList, Crown, Building } from 'lucide-vue-next';
 import { useGameStateStore } from '@/stores/gameStateStore';
- import { detectPlayerSectLeadership, isLeaderPosition } from '@/utils/sectLeadershipUtils';
+import { detectPlayerSectLeadership, formatSectPosition, isLeaderPosition } from '@/utils/sectLeadershipUtils';
 import type { WorldFaction, WorldInfo } from '@/types/game';
 
 const route = useRoute();
@@ -105,6 +105,7 @@ const playerRole = computed(() => {
   if (leaderInfo.value.isLeader && leaderInfo.value.position) return leaderInfo.value.position;
   return gameStateStore.sectMemberInfo?.职位 || '';
 });
+const playerRoleDisplay = computed(() => formatSectPosition(String(playerRole.value || '')));
 const playerContribution = computed(() => gameStateStore.sectMemberInfo?.贡献 ?? 0);
 const playerReputation = computed(() => gameStateStore.sectMemberInfo?.声望 ?? 0);
 const playerJoinDate = computed(() => gameStateStore.sectMemberInfo?.加入日期 || '');

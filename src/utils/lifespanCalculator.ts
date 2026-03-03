@@ -15,12 +15,23 @@ export interface GameTime {
  * @returns 当前年龄（向下取整）
  */
 export function calculateAgeFromBirthdate(birthTime: GameTime, currentTime: GameTime): number {
+  const curYear = Number((currentTime as any)?.年 ?? 0);
+  const curMonth = Number((currentTime as any)?.月 ?? 1);
+  const curDay = Number((currentTime as any)?.日 ?? 1);
+  const birthYear = Number((birthTime as any)?.年 ?? 0);
+  const birthMonth = Number((birthTime as any)?.月 ?? 1);
+  const birthDay = Number((birthTime as any)?.日 ?? 1);
+
+  if (![curYear, curMonth, curDay, birthYear, birthMonth, birthDay].every((n) => Number.isFinite(n))) {
+    return 0;
+  }
+
   // 计算年龄差
-  let age = currentTime.年 - birthTime.年;
+  let age = curYear - birthYear;
 
   // 如果当前月日还没到生日月日，说明还没满周岁
-  if (currentTime.月 < birthTime.月 ||
-      (currentTime.月 === birthTime.月 && currentTime.日 < birthTime.日)) {
+  if (curMonth < birthMonth ||
+      (curMonth === birthMonth && curDay < birthDay)) {
     age--;
   }
 

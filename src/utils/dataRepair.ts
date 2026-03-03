@@ -56,7 +56,28 @@ export function repairSaveData(saveData: SaveData | null | undefined): SaveData 
 
     repaired.角色.身份.名字 = repaired.角色.身份.名字 || '无名修士';
     repaired.角色.身份.性别 = repaired.角色.身份.性别 || '男';
-    if (!repaired.角色.身份.出生日期) repaired.角色.身份.出生日期 = { 年: 982, 月: 1, 日: 1 };
+    {
+      const t = repaired.元数据?.时间 as any;
+      const fallback = {
+        年: Math.max(1, validateNumber(t?.年, 1, 999999, 1000) - 18),
+        月: validateNumber(t?.月, 1, 12, 1),
+        日: validateNumber(t?.日, 1, 30, 1),
+        小时: 0,
+        分钟: 0
+      };
+      const birth = repaired.角色.身份.出生日期 as any;
+      if (!birth || typeof birth !== 'object') {
+        repaired.角色.身份.出生日期 = fallback as any;
+      } else {
+        birth.年 = validateNumber(birth.年, 1, 999999, fallback.年);
+        birth.月 = validateNumber(birth.月, 1, 12, fallback.月);
+        birth.日 = validateNumber(birth.日, 1, 30, fallback.日);
+        if (birth.小时 !== undefined) birth.小时 = validateNumber(birth.小时, 0, 23, 0);
+        if (birth.分钟 !== undefined) birth.分钟 = validateNumber(birth.分钟, 0, 59, 0);
+        if (birth.小时 === undefined) birth.小时 = 0;
+        if (birth.分钟 === undefined) birth.分钟 = 0;
+      }
+    }
     if (!repaired.角色.身份.先天六维 || typeof repaired.角色.身份.先天六维 !== 'object') {
       repaired.角色.身份.先天六维 = { 力量: 5, 体质: 5, 敏捷: 5, 精神: 5, 感知: 5, 意志: 5 };
     } else {
@@ -110,29 +131,18 @@ export function repairSaveData(saveData: SaveData | null | undefined): SaveData 
 
     // --- 背包 ---
     if (!repaired.角色.背包 || typeof repaired.角色.背包 !== 'object') {
-      repaired.角色.背包 = { 灵石: { 下品: 0, 中品: 0, 上品: 0, 极品: 0 }, 物品: {} };
+      repaired.角色.背包 = { 物品: {} };
+    } else if (!repaired.角色.背包.物品 || typeof repaired.角色.背包.物品 !== 'object') {
+      repaired.角色.背包.物品 = {};
     } else {
-      if (!repaired.角色.背包.灵石 || typeof repaired.角色.背包.灵石 !== 'object') {
-        repaired.角色.背包.灵石 = { 下品: 0, 中品: 0, 上品: 0, 极品: 0 };
-      } else {
-        repaired.角色.背包.灵石.下品 = validateNumber(repaired.角色.背包.灵石.下品, 0, 999999999, 0);
-        repaired.角色.背包.灵石.中品 = validateNumber(repaired.角色.背包.灵石.中品, 0, 999999999, 0);
-        repaired.角色.背包.灵石.上品 = validateNumber(repaired.角色.背包.灵石.上品, 0, 999999999, 0);
-        repaired.角色.背包.灵石.极品 = validateNumber(repaired.角色.背包.灵石.极品, 0, 999999999, 0);
-      }
-
-      if (!repaired.角色.背包.物品 || typeof repaired.角色.背包.物品 !== 'object') {
-        repaired.角色.背包.物品 = {};
-      } else {
-        const validItems: Record<string, Item> = {};
-        for (const [id, item] of Object.entries(repaired.角色.背包.物品 as Record<string, unknown>)) {
-          const rawItem = item as any;
-          if (rawItem && typeof rawItem === 'object' && typeof rawItem.名称 === 'string' && rawItem.名称.trim()) {
-            validItems[id] = repairItem(rawItem as Item);
-          }
+      const validItems: Record<string, Item> = {};
+      for (const [id, item] of Object.entries(repaired.角色.背包.物品 as Record<string, unknown>)) {
+        const rawItem = item as any;
+        if (rawItem && typeof rawItem === 'object' && typeof rawItem.名称 === 'string' && rawItem.名称.trim()) {
+          validItems[id] = repairItem(rawItem as Item);
         }
-        repaired.角色.背包.物品 = validItems;
       }
+      repaired.角色.背包.物品 = validItems;
     }
 
     // --- 背包.货币（新货币系统，兼容旧存档） ---
@@ -561,7 +571,6 @@ function repairNpc(npc: NpcProfile): NpcProfile {
   // 修复背包
   if (!repaired.背包 || typeof repaired.背包 !== 'object') {
     repaired.背包 = {
-      灵石: { 下品: 0, 中品: 0, 上品: 0, 极品: 0 },
       物品: {}
     };
   }
@@ -639,7 +648,7 @@ function createMinimalSaveDataV3(): SaveData {
         世界: '朝天大陆' as any,
         天资: '凡人' as any,
         出生: '散修',
-        基因: '五行杂基因',
+        基因: '普通基因',
         天赋: [],
         先天六维: { 力量: 5, 体质: 5, 敏捷: 5, 精神: 5, 感知: 5, 意志: 5 },
         后天六维: { 力量: 0, 体质: 0, 敏捷: 0, 精神: 0, 感知: 0, 意志: 0 },
@@ -648,7 +657,7 @@ function createMinimalSaveDataV3(): SaveData {
       位置: createDefaultLocation(),
       效果: [],
       身体: { 总体状况: '', 部位: {} },
-      背包: { 灵石: { 下品: 0, 中品: 0, 上品: 0, 极品: 0 }, 物品: {} },
+      背包: { 货币: {}, 物品: {} },
       装备: { 装备1: null, 装备2: null, 装备3: null, 装备4: null, 装备5: null, 装备6: null },
       秘法: { 当前秘法ID: null, 秘法进度: {}, 秘法套装: { 主修: null, 辅修: [] } },
       修炼: { 修炼秘法: null, 修炼状态: { 模式: '未修炼' } },

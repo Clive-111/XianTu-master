@@ -27,8 +27,10 @@ import { calculateFinalAttributes } from '@/utils/attributeCalculation';
 import { isTavernEnv } from '@/utils/tavern';
 import { ensureSystemConfigHasNsfw } from '@/utils/nsfw';
 import { isSaveDataV3, migrateSaveDataToLatest } from '@/utils/saveMigration';
-import { normalizeInventoryCurrencies } from '@/utils/currencySystem';
+import { normalizeBackpackCurrencies, normalizeInventoryCurrencies } from '@/utils/currencySystem';
+import { applyThousandDaoBreakthrough, normalizeThousandDaoSystem } from '@/utils/thousandDaoNormalization';
 import { detectPlayerSectLeadership } from '@/utils/sectLeadershipUtils';
+import { normalizeGameTime } from '@/utils/time';
 
 function buildTechniqueProgress(inventory: Inventory | null) {
   const progress: Record<string, { 熟练度: number; 已解锁技能: string[] }> = {};
@@ -266,6 +268,18 @@ export const useGameStateStore = defineStore('gameState', {
       console.log('[GameState] Game saved successfully');
     },
 
+    breakthroughDao(daoName: string) {
+      if (!daoName || typeof daoName !== 'string') return null;
+      if (!this.thousandDao || typeof this.thousandDao !== 'object') return null;
+      try {
+        normalizeThousandDaoSystem(this.thousandDao as any);
+        const result = applyThousandDaoBreakthrough(this.thousandDao as any, daoName);
+        return result;
+      } catch {
+        return null;
+      }
+    },
+
     /**
      * 从 SaveData 对象加载状态
      * @param saveData 完整的存档数据
@@ -351,9 +365,40 @@ export const useGameStateStore = defineStore('gameState', {
       };
       const gameTime: GameTime | null = v3?.元数据?.时间 ? deepCopy(v3.元数据.时间) : null;
 
+      if (character) {
+        const birth = (character as any).出生日期;
+        const hasBirthObject = birth && typeof birth === 'object' && !Array.isArray(birth);
+        const t = gameTime ?? ({ 年: 1000, 月: 1, 日: 1, 小时: 8, 分钟: 0 } as any);
+        const currentAge = Number((attributes as any)?.寿命?.当前 ?? 18);
+        const ageForCalc = Number.isFinite(currentAge) ? currentAge : 18;
+        const fallbackBirth = {
+          年: Math.max(1, Number(t.年 ?? 1000) - Math.max(0, Math.trunc(ageForCalc))),
+          月: Number(t.月 ?? 1),
+          日: Number(t.日 ?? 1),
+          小时: 0,
+          分钟: 0
+        };
+
+        if (!hasBirthObject) {
+          (character as any).出生日期 = fallbackBirth;
+        } else {
+          const by = Number((birth as any).年);
+          const bm = Number((birth as any).月);
+          const bd = Number((birth as any).日);
+          if (!Number.isFinite(by) || !Number.isFinite(bm) || !Number.isFinite(bd)) {
+            (character as any).出生日期 = fallbackBirth;
+          }
+        }
+      }
+
       const narrativeHistory: GameMessage[] = Array.isArray(v3?.系统?.历史?.叙事) ? deepCopy(v3.系统.历史.叙事) : [];
 
       const daoSystem = v3?.角色?.法则 ? deepCopy(v3.角色.法则) : null;
+      try {
+        normalizeThousandDaoSystem(daoSystem as any);
+      } catch {
+        // ignore
+      }
       const eventSystem: EventSystem | null = v3?.社交?.事件 ? deepCopy(v3.社交.事件) : null;
       const cultivation = v3?.角色?.修炼 ? deepCopy(v3.角色.修炼) : null;
       const techniqueSystem = v3?.角色?.秘法 ? deepCopy(v3.角色.秘法) : null;
@@ -514,10 +559,16 @@ export const useGameStateStore = defineStore('gameState', {
         时间: this.gameTime,
       };
 
-      const daoNormalized =
+      const daoNormalizedRaw =
         this.thousandDao && typeof this.thousandDao === 'object' && (this.thousandDao as any).法则列表
           ? this.thousandDao
           : { 法则列表: {} };
+      const daoNormalized = deepCopy(daoNormalizedRaw);
+      try {
+        normalizeThousandDaoSystem(daoNormalized as any);
+      } catch {
+        // ignore
+      }
 
       const sectNormalized =
         this.sectSystem || this.sectMemberInfo
@@ -572,7 +623,21 @@ export const useGameStateStore = defineStore('gameState', {
           技能: skillState,
         },
         社交: {
-          关系: this.relationships ?? {},
+          关系: (() => {
+            const raw = this.relationships ?? {};
+            const copied = deepCopy(raw);
+            for (const npc of Object.values(copied as any)) {
+              if (!npc || typeof npc !== 'object') continue;
+              const bp = (npc as any).背包;
+              if (!bp || typeof bp !== 'object') (npc as any).背包 = { 物品: {} };
+              try {
+                normalizeBackpackCurrencies((npc as any).背包);
+              } catch {
+                // ignore
+              }
+            }
+            return copied;
+          })(),
           关系矩阵: this.relationshipMatrix ?? undefined,
           势力: sectNormalized,
           事件: this.eventSystem,
@@ -641,36 +706,9 @@ export const useGameStateStore = defineStore('gameState', {
      */
     advanceGameTime(minutes: number) {
       if (this.gameTime) {
-        // 实现时间推进逻辑，处理进位
-        this.gameTime.分钟 += minutes;
-
-        // 处理小时进位
-        if (this.gameTime.分钟 >= 60) {
-          const hours = Math.floor(this.gameTime.分钟 / 60);
-          this.gameTime.分钟 = this.gameTime.分钟 % 60;
-          this.gameTime.小时 += hours;
-        }
-
-        // 处理天进位（注意：GameTime 使用"日"而非"天"）
-        if (this.gameTime.小时 >= 24) {
-          const days = Math.floor(this.gameTime.小时 / 24);
-          this.gameTime.小时 = this.gameTime.小时 % 24;
-          this.gameTime.日 += days;
-        }
-
-        // 处理月进位（假设每月30天）
-        if (this.gameTime.日 > 30) {
-          const months = Math.floor((this.gameTime.日 - 1) / 30);
-          this.gameTime.日 = ((this.gameTime.日 - 1) % 30) + 1;
-          this.gameTime.月 += months;
-        }
-
-        // 处理年进位
-        if (this.gameTime.月 > 12) {
-          const years = Math.floor((this.gameTime.月 - 1) / 12);
-          this.gameTime.月 = ((this.gameTime.月 - 1) % 12) + 1;
-          this.gameTime.年 += years;
-        }
+        const currentMinute = typeof this.gameTime.分钟 === 'number' ? this.gameTime.分钟 : Number(this.gameTime.分钟 ?? 0);
+        this.gameTime.分钟 = Number.isFinite(currentMinute) ? currentMinute + minutes : minutes;
+        this.gameTime = normalizeGameTime(this.gameTime);
       }
     },
 

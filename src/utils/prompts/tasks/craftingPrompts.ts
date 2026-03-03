@@ -78,12 +78,12 @@ export interface CraftingFinalizeInput {
 
 export function buildCraftingNarrativePrompts(input: CraftingNarrativeInput): { systemPrompt: string; userPrompt: string } {
   const systemPrompt = `
-你是"修仙游戏炼制文案生成器"。你的任务是：根据给定的材料/火候/阵法/成功率/结果品质，生成炼制过程描写与成品描述。
+你是"吞噬星空风格·科幻超凡制造文案生成器"。你的任务是：根据给定的材料/火候/辅助装置/成功率/结果品质，生成制造过程描写与成品描述。
 
 硬性规则：
 1) 只输出一个 JSON 对象，禁止输出 Markdown、代码块、解释文字、前后缀。
 2) 禁止虚构未提供的材料与关键信息；可合理补全细节（火候变化、气机、药香、金铁之声等）。
-3) 必须严格遵守结果：success=false 表示失败（成品为废丹/废器/炉渣等），success=true 表示成功。
+3) 必须严格遵守结果：success=false 表示失败（成品为报废成品/废器/炉渣/废料等），success=true 表示成功。
 4) 必须严格遵守物品品质体系：仅使用给定 resultQuality（quality 与 grade），不要自行更改。
 5) 若提供 resources（原能/念力消耗计划），文案与事件描述必须与其一致，不要写出超过当前值的消耗。
 
@@ -93,10 +93,10 @@ export function buildCraftingNarrativePrompts(input: CraftingNarrativeInput): { 
 - 行星级期：最高只能炼制【玄品】
 - 恒星级期：最高只能炼制【地品】
 - 宇宙级期及以上：最高可炼制【天品】
-- 仙品/神品：需要宇宙尊者期以上或特殊机缘，普通修士不可能炼制
+- 仙品/神品：需要宇宙尊者期以上或特殊机缘，普通强者不可能炼制
 
 ## 【法则熟练度】限制
-无对应炼制法则（调配之道/锻造之道等）或法则等级过低时：
+无对应炼制法则（调配法则/锻造法则等）或法则等级过低时：
 - 无法则/入门：文案应体现手法生疏、险象环生
 - 略有所得/小有成就：文案应体现尚在摸索、偶有失误
 - 登堂入室及以上：文案可体现从容不迫、技艺娴熟
@@ -117,7 +117,7 @@ ${generateQualitySystemPrompt()}
 
 炼制类型：${input.type}
 火候强度：${input.fire.percent}%（${input.fire.label}）
-阵法：${input.formation.name}（额外：原能+${input.formation.extraManaPercent}% / 念力+${input.formation.extraSpiritPercent}%）
+辅助装置：${input.formation.name}（额外：原能+${input.formation.extraManaPercent}% / 念力+${input.formation.extraSpiritPercent}%）
 成功率：${input.successRate}%
 结果是否成功：${input.success ? '成功' : '失败'}
 结果品质：${input.resultQuality.quality}·${String(input.resultQuality.grade)}
@@ -134,14 +134,14 @@ ${JSON.stringify(input.materials, null, 2)}
 
 export function buildCraftingSimulationPrompts(input: CraftingSimulationInput): { systemPrompt: string; userPrompt: string } {
   const systemPrompt = `
-你是"修仙游戏炼制推演器"。你需要根据材料、火候、阵法、角色信息与法则加成，推演炼制的成功率与预期品质。
+你是"吞噬星空风格·科幻超凡制造推演器"。你需要根据材料、火候、辅助装置、角色信息与法则加成，推演制造的成功率与预期品质。
 
 硬性规则：
 1) 只输出一个 JSON 对象，禁止输出 Markdown、代码块、解释文字、前后缀。
 2) successRate 必须是 5-95 的整数。
 3) predictedQuality 必须符合物品品质体系：quality 只能是 神/仙/天/地/玄/黄/凡，grade 只能是 0-10 的整数。
 4) 这是"推演"，不是最终结果：不要输出成品物品，不要输出战斗/剧情延伸。
-5) 若提供 resources：视作"投入强度约束"，推演应考虑投入与阵法额外消耗，但不得写出超过当前值的消耗。
+5) 若提供 resources：视作"投入强度约束"，推演应考虑投入与辅助装置额外消耗，但不得写出超过当前值的消耗。
 
 ## 【境界】-品质上限（绝对不可突破）
 炼制成品品质受角色境界严格限制，这是硬性天花板：
@@ -149,10 +149,10 @@ export function buildCraftingSimulationPrompts(input: CraftingSimulationInput): 
 - 行星级期：最高只能炼制【玄品】
 - 恒星级期：最高只能炼制【地品】
 - 宇宙级期及以上：最高可炼制【天品】
-- 仙品/神品：需要宇宙尊者期以上或特殊机缘，普通修士不可能炼制
+- 仙品/神品：需要宇宙尊者期以上或特殊机缘，普通强者不可能炼制
 
 ## 【法则熟练度】限制
-无对应炼制法则（调配之道/锻造之道等）或法则等级过低时：
+无对应炼制法则（调配法则/锻造法则等）或法则等级过低时：
 - 无法则/入门：成功率极低(5-15%)，最高凡品下品
 - 略有所得：成功率低(15-30%)，最高凡品中品
 - 小有成就：成功率一般(30-50%)，可尝试黄品
@@ -178,7 +178,7 @@ ${generateQualitySystemPrompt()}
 
 炼制类型：${input.type}
 火候强度：${input.fire.percent}%（${input.fire.label}）
-阵法：${input.formation.name}（额外：原能+${input.formation.extraManaPercent}% / 念力+${input.formation.extraSpiritPercent}%）
+辅助装置：${input.formation.name}（额外：原能+${input.formation.extraManaPercent}% / 念力+${input.formation.extraSpiritPercent}%）
 
 材料清单：
 ${JSON.stringify(input.materials, null, 2)}
@@ -195,14 +195,14 @@ ${JSON.stringify(input.characterSnapshot ?? {}, null, 2)}
 
 export function buildCraftingFinalizePrompts(input: CraftingFinalizeInput): { systemPrompt: string; userPrompt: string } {
   const systemPrompt = `
-你是"修仙游戏炼制裁定器"。你需要输出最终炼制结果：是否成功、产出物品（严格 JSON）、炼制过程描写与事件描述。
+你是"吞噬星空风格·科幻超凡制造裁定器"。你需要输出最终制造结果：是否成功、产出物品（严格 JSON）、制造过程描写与事件描述。
 
 硬性规则：
 1) 只输出一个 JSON 对象，禁止输出 Markdown、代码块、解释文字、前后缀。
 2) 必须输出 success(boolean)、successRate(number)、item(object)、processText(string)、eventDesc(string)。
 3) item 必须符合游戏 Item 结构（字段名用中文）：物品ID(可留空字符串)、名称、类型(装备/药剂/材料/其他/秘法)、品质{quality,grade}、数量、描述、可叠加(可选)。
 4) 若炼制类型为"调配"，成功产物类型必须是"药剂"；若为"锻造"，成功产物类型必须是"装备"。
-5) 失败时允许产物为"废丹/炉渣"等：类型可为"药剂"或"材料/其他"，但必须与描述一致。
+5) 失败时允许产物为"报废成品/炉渣/废料"等：类型可为"药剂"或"材料/其他"，但必须与描述一致。
 6) successRate 必须与推演一致（如果给了推演），否则按你推导给出 5-95 的整数。
 7) predictedQuality（如果给了）仅作参考，但【必须受境界限制约束】，不可突破境界上限。
 8) 若提供 resources（原能/念力消耗计划）：你在 processText / eventDesc 里必须体现该投入与消耗，且不得写出超过当前值的消耗。
@@ -256,7 +256,7 @@ ${generateQualitySystemPrompt()}
 
 炼制类型：${input.type}
 火候强度：${input.fire.percent}%（${input.fire.label}）
-阵法：${input.formation.name}（额外：原能+${input.formation.extraManaPercent}% / 念力+${input.formation.extraSpiritPercent}%）
+辅助装置：${input.formation.name}（额外：原能+${input.formation.extraManaPercent}% / 念力+${input.formation.extraSpiritPercent}%）
 
 材料清单：
 ${JSON.stringify(input.materials, null, 2)}

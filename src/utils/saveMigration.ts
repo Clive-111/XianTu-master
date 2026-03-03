@@ -1,6 +1,7 @@
 import type { SaveData, GameTime, EventSystem } from '@/types/game';
 import type { SaveDataV3 } from '@/types/saveSchemaV3';
 import { normalizeBackpackCurrencies } from '@/utils/currencySystem';
+import { normalizeThousandDaoSystem } from '@/utils/thousandDaoNormalization';
 
 export type SaveMigrationIssue =
   | 'legacy-root-keys'
@@ -287,7 +288,7 @@ const buildDefaultIdentity = () => ({
   世界: '朝天大陆',
   天资: '凡人',
   出生: '散修',
-  基因: '五行杂基因',
+  基因: '普通基因',
   天赋: [],
   先天六维: { 力量: 5, 体质: 5, 敏捷: 5, 精神: 5, 感知: 5, 意志: 5 },
   后天六维: { 力量: 0, 体质: 0, 敏捷: 0, 精神: 0, 感知: 0, 意志: 0 },
@@ -307,9 +308,14 @@ export function migrateSaveDataToLatest(raw: SaveData): { migrated: SaveDataV3; 
     const normalized = deepClone(source) as any;
     if (!isPlainObject(normalized.社交)) normalized.社交 = {};
     normalized.社交.记忆 = normalizeMemory(normalized.社交.记忆);
-    // V3 兜底：旧版本可能仍然只有“灵石”字段而未初始化“货币”结构
+    // V3 兜底：旧版本可能仍然只有旧背包字段而未初始化“货币”结构
     if (normalized?.角色?.背包 && typeof normalized.角色.背包 === 'object') {
       normalizeBackpackCurrencies(normalized.角色.背包);
+    }
+    try {
+      normalizeThousandDaoSystem(normalized?.角色?.法则);
+    } catch {
+      // ignore
     }
     return { migrated: normalized as SaveDataV3, report };
   }
@@ -354,7 +360,7 @@ export function migrateSaveDataToLatest(raw: SaveData): { migrated: SaveDataV3; 
 
   const flatTime = coerceTime(source.元数据?.时间 ?? source.时间 ?? source.游戏时间);
 
-  const flatInventory = source.背包 ?? { 灵石: { 下品: 0, 中品: 0, 上品: 0, 极品: 0 }, 物品: {} };
+  const flatInventory = source.背包 ?? { 物品: {} };
   // 新货币系统迁移（兼容旧存档）
   if (flatInventory && typeof flatInventory === 'object') {
     normalizeBackpackCurrencies(flatInventory as any);

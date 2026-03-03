@@ -435,6 +435,7 @@ const getNextStageRequirement = (daoName: string): number => {
   const daoData = getDaoData(daoName);
   if (!daoData) return 100;
   const currentStage = daoData.当前阶段 ?? 0;
+  if (daoData.阶段列表 && currentStage >= daoData.阶段列表.length - 1) return 0;
   // 当前阶段从0开始计数，直接对应阶段列表索引
   const stageData = daoData.阶段列表?.[currentStage];
   return stageData?.突破经验 ?? (currentStage + 1) * 100;
@@ -459,6 +460,7 @@ const selectDao = (daoName: string) => {
 const canBreakthroughDao = (daoName: string): boolean => {
   const daoData = getDaoData(daoName);
   if (!daoData) return false;
+  if (daoData.阶段列表 && (daoData.当前阶段 ?? 0) >= daoData.阶段列表.length - 1) return false;
   const currentExp = daoData.当前经验 ?? 0;
   return currentExp >= getNextStageRequirement(daoName);
 };
@@ -487,15 +489,30 @@ const meditateDao = (daoName: string) => {
   toast.info(`进入《${daoName}》参悟状态`);
 };
 
-// 尝试突破
+// 直接突破（系统结算经验，可连破多阶）
 const attemptDaoBreakthrough = (daoName: string) => {
+  const result = gameStateStore.breakthroughDao(daoName) as any;
+  if (!result || result.success !== true) {
+    toast.info(`《${daoName}》悟道值不足，暂无法突破`);
+    actionQueueStore.addAction({
+      type: 'custom',
+      description: `尝试突破《${daoName}》但悟道值不足`
+    });
+    return;
+  }
+
+  const from = result.fromStageName || `第${Number(result.fromStage ?? 0) + 1}阶`;
+  const to = result.toStageName || `第${Number(result.toStage ?? 0) + 1}阶`;
+  const n = Number(result.advancedStages ?? 1);
+  const consumed = Number(result.consumedExp ?? 0);
+  const remaining = Number(result.remainingExp ?? 0);
+  const prefix = n > 1 ? `连破${n}阶` : '突破';
+
   actionQueueStore.addAction({
-    type: 'dao_breakthrough',
-    itemName: daoName,
-    itemType: '突破',
-    description: `尝试突破《${daoName}》境界`
+    type: 'custom',
+    description: `${prefix}《${daoName}》：${from}→${to}（消耗${consumed}，余${remaining}）`
   });
-  toast.warning(`尝试突破《${daoName}》`);
+  toast.success(`${prefix}《${daoName}》成功`);
 };
 
 // 探索新道

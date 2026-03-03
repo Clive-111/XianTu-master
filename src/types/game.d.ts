@@ -263,15 +263,9 @@ export interface MasteredSkill {
 }
 
 export interface Inventory extends AIMetadata {
-  灵石?: {
-    下品: number;
-    中品: number;
-    上品: number;
-    极品: number;
-  };
   /**
    * 新货币系统（可选，兼容旧存档）
-   * - key = 币种ID（建议：无点号`.`，例如：灵石_下品 / 铜币 / 银两 / 金锭）
+   * - key = 币种ID（建议：无点号`.`，例如：黑龙币 / 乾巫币 / 宇宙币）
    * - value = 币种结构体（包含价值度/数量/描述等）
    */
   货币?: Record<string, CurrencyAsset>;
@@ -283,14 +277,14 @@ export interface CurrencyAsset extends AIMetadata {
   币种: string; // 币种ID（建议与 key 一致）
   名称: string; // 展示名称
   数量: number; // 余额（整数为主，允许小数但建议避免）
-  价值度: number; // 相对“基准币种”的价值（默认以 1 下品灵石为 1）
+  价值度: number; // 相对“基准币种”的价值（默认以 1 黑龙币为 1）
   描述?: string;
   图标?: string; // lucide 图标名，如：Gem / Coins / HandCoins / BadgeDollarSign
 }
 
 export interface CurrencySettings extends AIMetadata {
   禁用币种: string[]; // 用户删除过的币种ID（避免数据修复再次自动补回）
-  基准币种?: string; // 默认：灵石_下品
+  基准币种?: string; // 默认：黑龙币
 }
 
 /** 秘法中的技能信息 */
@@ -315,7 +309,9 @@ export type SectPosition =
   | '精英成员'
   | '核心成员'
   | '执事'
-  | '执事'
+  | '监察使'
+  | '长老'
+  | '巡察使'
   | '副首领'
   | '首领'
   | string;
@@ -800,7 +796,7 @@ export interface WorldInfo {
 export interface EconomyState extends AIMetadata {
   /**
    * 全局货币波动系数（1=基准，建议范围 0.6~1.6）
-   * key = 币种ID（如：灵石_下品 / 铜币）
+   * key = 币种ID（如：黑龙币 / 乾巫币 / 宇宙币）
    */
   货币波动?: Record<string, number>;
   /**
@@ -1019,7 +1015,6 @@ export interface NpcProfile {
 
   // === 资产物品 ===
   背包: {
-    灵石?: { 下品: number; 中品: number; 上品: number; 极品: number };
     货币?: Record<string, CurrencyAsset>;
     货币设置?: CurrencySettings;
     物品: Record<string, Item>;

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * AIBidirectionalSystem
  * 核心功能：
  * 1. 接收用户输入，构建Prompt，调用AI生成响应
@@ -23,6 +23,8 @@ import { validateAndRepairNpcProfile } from '@/utils/dataValidation';
 import { stripNsfwContent } from '@/utils/prompts/definitions/dataDefinitions';
 import { isSaveDataV3, migrateSaveDataToLatest } from './saveMigration';
 import { parseJsonSmart } from '@/utils/jsonExtract';
+import { DEFAULT_CURRENCIES } from '@/utils/currencySystem';
+import { normalizeThousandDaoSystem } from '@/utils/thousandDaoNormalization';
 import type { APIUsageType } from '@/stores/apiManagementStore';
 
 type PlainObject = Record<string, unknown>;
@@ -55,6 +57,12 @@ function applyPlainObjectPatchReplacingArrays(target: PlainObject, patch: PlainO
 
 function normalizeCurrencyName(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function isKnownCurrencyId(id: string): boolean {
+  const key = normalizeCurrencyName(id);
+  if (!key) return false;
+  return key in (DEFAULT_CURRENCIES as any);
 }
 
 function findCurrencyIdByName(wallet: Record<string, unknown>, name: string): string | null {
@@ -2081,6 +2089,11 @@ ${step1Text}
       }
     }
 
+    try {
+      normalizeThousandDaoSystem((saveData as any)?.角色?.法则);
+    } catch {
+    }
+
     updateMasteredSkills(saveData);
 
     if ((saveData as any).元数据?.时间) {
@@ -2713,6 +2726,16 @@ ${saveDataJson}`;
       throw new Error(`指令key必须以 ${allowedRoots.join(' / ')} 开头（V3短路径），当前: ${path}`);
     }
 
+    if (path.match(/^角色\.法则\.法则列表\.[^\.]+\.总经验$/) && (action === 'set' || action === 'add')) {
+      return;
+    }
+    if (path.match(/^角色\.法则\.法则列表\.[^\.]+\.当前阶段$/) && (action === 'set' || action === 'add')) {
+      return;
+    }
+    if (path.match(/^角色\.法则\.法则列表\.[^\.]+\.阶段列表\.[^.]+\.是否解锁$/) && action === 'set') {
+      return;
+    }
+
     const playerName = typeof (saveData as any)?.角色?.身份?.名字 === 'string' ? (saveData as any).角色.身份.名字.trim() : '';
     if (playerName) {
       const segments = path.split('.');
@@ -2825,9 +2848,16 @@ ${saveDataJson}`;
       if (currencySetMatch && isPlainObject(effectiveValue)) {
         const walletPath = currencySetMatch[1];
         const currencyId = currencySetMatch[2];
-        const wallet = get(saveData, walletPath) as Record<string, any> | undefined;
+        const walletExisting = get(saveData, walletPath);
+        const wallet = isPlainObject(walletExisting) ? (walletExisting as Record<string, any>) : undefined;
 
         if (!(wallet && currencyId in wallet)) {
+          if (isKnownCurrencyId(currencyId)) {
+            const def: any = (DEFAULT_CURRENCIES as any)[currencyId];
+            if (!wallet) set(saveData, walletPath, {});
+            set(saveData, `${walletPath}.${currencyId}`, { ...def, 数量: (effectiveValue as any)?.数量 ?? 0 });
+            return;
+          }
           // ID 不存在 → 按名称查找匹配的已有货币
           const newName = (effectiveValue as any)?.名称;
           let redirectKey: string | null = null;
@@ -2872,9 +2902,17 @@ ${saveDataJson}`;
         if (currencyPathMatch) {
           const walletPath = currencyPathMatch[1];
           const currencyId = currencyPathMatch[2];
-          const wallet = get(saveData, walletPath) as Record<string, unknown> | undefined;
+          const walletExisting = get(saveData, walletPath);
+          const wallet = isPlainObject(walletExisting) ? (walletExisting as Record<string, unknown>) : undefined;
 
           if (!wallet || typeof wallet !== 'object' || !(currencyId in wallet)) {
+            if (isKnownCurrencyId(currencyId)) {
+              const def: any = (DEFAULT_CURRENCIES as any)[currencyId];
+              if (!wallet) set(saveData, walletPath, {});
+              if (!get(saveData, `${walletPath}.${currencyId}`)) {
+                set(saveData, `${walletPath}.${currencyId}`, { ...def, 数量: 0 });
+              }
+            }
             // ID不存在 → 尝试按名称匹配
             const redirectKey = wallet ? findCurrencyIdByName(wallet, currencyId) : null;
             if (redirectKey) {
@@ -2892,12 +2930,12 @@ ${saveDataJson}`;
         }
         const newValue = currentValue + value;
 
-        // 🔥 防止灵石变成负数
-        if (path.includes('灵石') && newValue < 0) {
+        // 防止货币变成负数
+        if (effectivePath.includes('.背包.货币.') && newValue < 0) {
           console.warn(`[AI双向系统] ${path} 执行add后会变成负数 (${currentValue} + ${value} = ${newValue})，已限制为0`);
-          set(saveData, path, 0);
+          set(saveData, effectivePath, 0);
         } else {
-          set(saveData, path, newValue);
+          set(saveData, effectivePath, newValue);
         }
 
         // ?? 法则经验：add 当前经验 时同步累计总经验（仅正增量）

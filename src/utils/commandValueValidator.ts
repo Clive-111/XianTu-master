@@ -8,6 +8,7 @@
  */
 
 import type { TavernCommand } from '@/types/AIGameMaster';
+import { normalizeThousandDaoSystem } from '@/utils/thousandDaoNormalization';
 
 interface ValidationResult {
   valid: boolean;
@@ -374,10 +375,10 @@ function validateDaoObject(value: any, daoNameFromKey?: string): ValidationResul
   if (!Array.isArray(value.阶段列表)) {
     // 提供默认阶段列表
     value.阶段列表 = [
-      { 阶段名: '入门', 需求经验: 100 },
-      { 阶段名: '小成', 需求经验: 500 },
-      { 阶段名: '大成', 需求经验: 2000 },
-      { 阶段名: '圆满', 需求经验: 10000 }
+      { 阶段名: '入门', 突破经验: 100 },
+      { 阶段名: '小成', 突破经验: 500 },
+      { 阶段名: '大成', 突破经验: 2000 },
+      { 阶段名: '圆满', 突破经验: 10000 }
     ];
   }
 
@@ -395,6 +396,16 @@ function validateDaoObject(value: any, daoNameFromKey?: string): ValidationResul
 
   if (typeof value.总经验 !== 'number') {
     value.总经验 = 0;
+  }
+
+  try {
+    const daoName = typeof value.道名 === 'string' ? value.道名 : (daoNameFromKey ? String(daoNameFromKey) : '法则');
+    const wrapper: any = { 法则列表: { [daoName]: value } };
+    normalizeThousandDaoSystem(wrapper);
+    const normalized = wrapper?.法则列表?.[daoName];
+    if (normalized && typeof normalized === 'object') Object.assign(value, normalized);
+  } catch {
+    // ignore
   }
 
   return { valid: errors.length === 0, errors };

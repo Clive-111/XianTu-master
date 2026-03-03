@@ -98,6 +98,7 @@ import { useCharacterStore } from '@/stores/characterStore';
 import { generateWithRawPrompt } from '@/utils/tavernCore';
 import { parseJsonSmart } from '@/utils/jsonExtract';
 import { aiService } from '@/services/aiService';
+import { formatSectPosition } from '@/utils/sectLeadershipUtils';
 
 const gameStateStore = useGameStateStore();
 const characterStore = useCharacterStore();
@@ -112,8 +113,10 @@ const positionLevels: Record<string, number> = {
   '精英成员': 3,
   '核心成员': 4,
   '执事': 5,
+  '监察使': 5,
   '长老': 6
   ,
+  '巡察使': 6,
   // 势力高层：默认拥有最高权限（至少不应低于核心/执事）
   '副首领': 6,
   '副馆主': 6,
@@ -123,7 +126,7 @@ const positionLevels: Record<string, number> = {
 
 // 玩家势力信息
 const playerSectInfo = computed(() => gameStateStore.sectMemberInfo);
-const playerPosition = computed(() => playerSectInfo.value?.职位 || '散修');
+const playerPosition = computed(() => formatSectPosition(String(playerSectInfo.value?.职位 || '散修')));
 const playerContribution = computed(() => playerSectInfo.value?.贡献 || 0);
 const playerPositionLevel = computed(() => positionLevels[playerPosition.value] ?? -1);
 const canGenerate = computed(() => !!playerSectInfo.value?.势力名称 && !!gameStateStore.sectSystem);
@@ -164,7 +167,7 @@ const libraryFloors = computed(() => {
       level: 3,
       name: '第三层',
       icon: '📜',
-      requirement: '精英成员可入',
+      requirement: '核心成员(含精英成员)可入',
       minPosition: 3,
       accessible: playerPositionLevel.value >= 3,
       techniques: techniques.filter(t => t.qualityTier === '地')
@@ -173,9 +176,9 @@ const libraryFloors = computed(() => {
       level: 4,
       name: '禁区密库',
       icon: '🔮',
-      requirement: '核心成员+执事令牌',
-      minPosition: 4,
-      accessible: playerPositionLevel.value >= 4,
+      requirement: '监察使可入(以上可入)',
+      minPosition: 5,
+      accessible: playerPositionLevel.value >= 5,
       techniques: techniques.filter(t => ['天', '仙', '神'].includes(t.qualityTier))
     }
   ];

@@ -1342,7 +1342,7 @@ const sendMessage = async () => {
     // 检查寿命（通过出生日期计算当前年龄，与寿元上限比较）
     const birthDate = (saveData as any).角色?.身份?.出生日期;
     const gameTime = (saveData as any).元数据?.时间;
-    const lifespanLimit = (saveData as any).角色?.属性?.寿元上限;
+    const lifespanLimit = (saveData as any).角色?.属性?.寿命?.上限;
     if (birthDate && gameTime && typeof lifespanLimit === 'number') {
       const currentAge = calculateAgeFromBirthdate(birthDate, gameTime);
       if (currentAge >= lifespanLimit) {
@@ -1572,7 +1572,7 @@ const sendMessage = async () => {
         // 检查寿命（通过出生日期计算当前年龄，与寿元上限比较）
         const birthDate2 = (currentSaveData as any).角色?.身份?.出生日期;
         const gameTime2 = (currentSaveData as any).元数据?.时间;
-        const lifespanLimit2 = currentSaveData.属性?.寿元上限;
+        const lifespanLimit2 = (currentSaveData as any).角色?.属性?.寿命?.上限;
         if (birthDate2 && gameTime2 && typeof lifespanLimit2 === 'number') {
           const currentAge2 = calculateAgeFromBirthdate(birthDate2, gameTime2);
           if (currentAge2 >= lifespanLimit2) {

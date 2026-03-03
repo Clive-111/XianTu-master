@@ -13,6 +13,22 @@ export interface PlayerSectLeaderInfo {
   sect: WorldFaction | null;
 }
 
+export function normalizeSectPosition(position: string): string {
+  const raw = String(position || '').trim();
+  if (!raw) return '';
+  if (raw === '监察使') return '执事';
+  if (raw === '巡察使') return '长老';
+  return raw;
+}
+
+export function formatSectPosition(position: string): string {
+  const raw = String(position || '').trim();
+  if (!raw) return '';
+  if (raw === '执事' || raw === '监察使') return '监察使';
+  if (raw === '长老' || raw === '巡察使') return '巡察使';
+  return raw;
+}
+
 /**
  * 检测玩家在势力中的领导地位
  * @param playerName 玩家名字
@@ -43,7 +59,7 @@ export function detectPlayerSectLeadership(
     if (leadership.首领 === playerName || leadership.馆主 === playerName) {
       result.isLeader = true;
       result.isMaster = true;
-      result.position = '首领';
+      result.position = leadership.馆主 === playerName ? '馆主' : '首领';
       result.sectName = sect.名称;
       result.sect = sect;
       return result;
@@ -53,7 +69,7 @@ export function detectPlayerSectLeadership(
     if (leadership.副首领 === playerName || leadership.副馆主 === playerName) {
       result.isLeader = true;
       result.isMaster = false;
-      result.position = '副首领';
+      result.position = leadership.副馆主 === playerName ? '副馆主' : '副首领';
       result.sectName = sect.名称;
       result.sect = sect;
       return result;
@@ -62,11 +78,12 @@ export function detectPlayerSectLeadership(
 
   // 2. 再检查 sectMemberInfo 的职位
   if (sectMemberInfo?.职位) {
-    const pos = sectMemberInfo.职位;
-    if (['首领', '馆主', '副首领', '副馆主'].includes(pos)) {
+    const posRaw = sectMemberInfo.职位;
+    const pos = normalizeSectPosition(posRaw);
+    if (['长老', '首领', '馆主', '副首领', '副馆主'].includes(pos)) {
       result.isLeader = true;
       result.isMaster = ['首领', '馆主'].includes(pos);
-      result.position = pos;
+      result.position = String(posRaw);
       result.sectName = sectMemberInfo.势力名称;
       // 找到对应势力
       result.sect = sects.find(s => s.名称 === sectMemberInfo.势力名称) || null;
@@ -80,5 +97,5 @@ export function detectPlayerSectLeadership(
  * 简单判断是否是领导职位
  */
 export function isLeaderPosition(position: string): boolean {
-  return /馆主|首领|副馆主|副首领/.test(position);
+  return /长老|巡察使|馆主|首领|副馆主|副首领/.test(position);
 }
